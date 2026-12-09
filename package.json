@@ -1,0 +1,18 @@
+{
+  "name": "le-bon-gout",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "nodemailer": "^10.6.5",
+    "qrcode": "^1.5.4"
+  }
+}

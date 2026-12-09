@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#171615">
+  <title>Le Restaurant</title>
+  <style nonce="__CSP_NONCE__">
+    :root {
+      --ink: #211b17;
+      --muted: #77716b;
+      --green: #e8802b;
+      --green-dark: #a94c13;
+      --green-pale: #fff0df;
+      --paper: #f6f3ef;
+      --white: #fff;
+      --line: #e9ded3;
+      --orange: #ef943b;
+      --red: #c85c4b;
+      --shadow: 0 12px 32px rgba(36, 25, 16, .1);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(125deg, #171615 0%, #fff 48%, #f1a04d 100%) fixed;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 0; min-height: 100vh; background: linear-gradient(125deg, #171615 0%, #fff 48%, #f1a04d 100%) fixed; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar {
+      position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh;
+      padding: 27px 18px 20px; color: #fff; background: #171615; border-right: 1px solid #302c29;
+    }
+    .brand { display: flex; gap: 12px; align-items: center; padding: 0 10px 35px; }
+    .brand-mark { display: grid; width: 40px; height: 40px; place-items: center; color: white; background: var(--green); border-radius: 14px; font-size: 21px; }
+    .brand-name { font-family: Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: -.5px; }
+    .brand-caption { margin-top: 3px; color: #aaa19a; font-size: 11px; }
+    .nav-label { padding: 0 11px; margin: 0 0 10px; color: #91877e; font-size: 10px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; }
+    .nav { display: grid; gap: 5px; }
+    .nav-btn { display: flex; gap: 12px; align-items: center; width: 100%; padding: 11px 12px; color: #d3ccc5; background: transparent; border: 0; border-radius: 10px; text-align: left; font-size: 13px; font-weight: 600; transition: color .2s ease, background .2s ease, transform .2s ease; }
+    .nav-btn:hover { color: #fff; background: #2b2723; transform: translateX(3px); }
+    .nav-btn.active { color: #ffb567; background: rgba(232,128,43,.16); }
+    .nav-icon { display: grid; width: 21px; place-items: center; font-size: 16px; transition: transform .25s ease; }
+    .nav-btn:hover .nav-icon { transform: scale(1.13) rotate(-5deg); }
+    .nav-count { min-width: 21px; padding: 2px 6px; margin-left: auto; color: white; background: var(--orange); border-radius: 20px; font-size: 10px; text-align: center; }
+    .sidebar-bottom { margin-top: auto; }
+    .help-card { padding: 15px; background: #211f1d; border: 1px solid #39332e; border-radius: 13px; }
+    .help-card strong { display: block; margin-bottom: 5px; font-size: 12px; }
+    .help-card p { margin: 0; color: #b6aea6; font-size: 11px; line-height: 1.55; }
+    .profile { display: flex; gap: 10px; align-items: center; padding: 18px 5px 0; }
+    .avatar { display: grid; width: 34px; height: 34px; place-items: center; color: #47230d; background: #f4a151; border-radius: 50%; font-size: 11px; font-weight: 750; }
+    .profile-name { font-size: 11px; font-weight: 700; }
+    .profile-role { margin-top: 3px; color: #aaa19a; font-size: 10px; }
+    .main { min-width: 0; background: linear-gradient(135deg, #f7f4f0 0%, #fff 52%, #ffecd7 100%); }
+    .topbar { display: flex; height: 76px; align-items: center; justify-content: space-between; padding: 0 38px; color: #fff; background: linear-gradient(100deg, #171615 0%, #30271f 56%, #df7627 100%); border-bottom: 1px solid rgba(255,255,255,.18); }
+    .breadcrumbs { color: rgba(255,255,255,.74); font-size: 12px; }
+    .breadcrumbs strong { color: #fff; font-weight: 650; }
+    .topbar-right { display: flex; gap: 12px; align-items: center; }
+    .topbar-right .button { white-space: nowrap; }
+    .open-label { display: flex; gap: 7px; align-items: center; padding: 7px 10px; color: #8c4311; background: #fff0df; border-radius: 30px; font-size: 10px; font-weight: 700; }
+    .open-dot { width: 7px; height: 7px; background: #e8802b; border-radius: 50%; box-shadow: 0 0 0 3px #ffe0bd; }
+    .date-label { color: rgba(255,255,255,.84); font-size: 11px; }
+    .content { width: min(1380px, 100%); padding: 34px 38px 55px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; animation: appear .42s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes appear { from { opacity: .5; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+    @keyframes rise-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes float-gently { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-9px) rotate(2deg); } }
+    @keyframes orbit { to { transform: rotate(360deg); } }
+    @keyframes badge-pop { 0% { transform: scale(.75); } 55% { transform: scale(1.22); } 100% { transform: scale(1); } }
+    @keyframes modal-pop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .page.active .page-heading { animation: rise-in .5s cubic-bezier(.22,1,.36,1) both; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(232,128,43,.35); outline-offset: 2px; }
+    .eyebrow { margin-bottom: 8px; color: var(--green); font-size: 10px; font-weight: 750; letter-spacing: 1.5px; text-transform: uppercase; }
+    .page-heading { display: flex; gap: 20px; align-items: end; justify-content: space-between; margin-bottom: 25px; }
+    h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(26px, 3vw, 35px); font-weight: 500; letter-spacing: -1px; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    [hidden] { display: none !important; }
+    .button { display: inline-flex; min-height: 39px; gap: 8px; align-items: center; justify-content: center; padding: 0 15px; color: #fff; background: var(--green); border: 1px solid var(--green); border-radius: 9px; font-size: 11px; font-weight: 700; transition: color .22s ease, background .22s ease, border-color .22s ease, transform .38s cubic-bezier(.22,1,.36,1), box-shadow .28s ease; }
+    .button:hover { background: var(--green-dark); border-color: var(--green-dark); box-shadow: 0 5px 13px rgba(169,76,19,.22); transform: translateY(-2px); }
+    .button:active, .dish-add:active { transform: scale(.97); }
+    .button.secondary { color: #51463d; background: #fff; border-color: var(--line); }
+    .button.secondary:hover { background: #fff7ef; }
+    .button.small { min-height: 31px; padding: 0 10px; font-size: 10px; }
+    .button.danger { color: var(--red); background: #fff7f5; border-color: #f2ded9; }
+    .button:disabled { cursor: not-allowed; opacity: .48; transform: none; }
+    .client-banner { position: relative; display: flex; min-height: 192px; overflow: hidden; align-items: center; padding: 28px 34px; margin-bottom: 26px; color: white; background: radial-gradient(circle at 76% 48%, rgba(255,255,255,.2), transparent 30%), linear-gradient(115deg, #171615 0%, #38271a 48%, #e8802b 100%); border-radius: 17px; }
+    .banner-copy { position: relative; z-index: 1; max-width: 450px; }
+    .banner-kicker { color: #ffd2a2; font-size: 10px; font-weight: 750; letter-spacing: 1.5px; text-transform: uppercase; }
+    .banner-title { margin: 10px 0 8px; font-family: Georgia, serif; font-size: clamp(27px, 3.2vw, 38px); font-weight: 400; letter-spacing: -.6px; }
+    .banner-description { margin: 0; color: #f4e9df; font-size: 12px; line-height: 1.6; }
+    .banner-cta { margin-top: 16px; }
+    .banner-cta:hover { color: #8c4311; background: #fff7ef; }
+    .welcome-note { display: flex; max-width: 760px; gap: 14px; align-items: flex-start; padding: 18px 20px; margin: 0 auto; background: rgba(255,255,255,.82); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 8px 26px rgba(36,25,16,.045); }
+    .welcome-note-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; color: var(--green-dark); background: var(--green-pale); border-radius: 10px; }
+    .welcome-note strong { font-size: 12px; }
+    .welcome-note p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .banner-art { position: absolute; top: -68px; right: 4%; display: grid; width: 300px; height: 300px; place-items: center; color: #f0c482; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), rgba(255,255,255,.025) 65%); border: 1px solid rgba(255,255,255,.16); border-radius: 50%; box-shadow: 0 0 55px rgba(255,201,146,.12), inset 0 0 35px rgba(255,255,255,.05); font-size: 132px; animation: float-gently 6s ease-in-out infinite; }
+    .banner-art::before, .banner-art::after { position: absolute; content: ""; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; }
+    .banner-art::before { inset: 18px; border-top-color: rgba(255,207,157,.85); animation: orbit 24s linear infinite; }
+    .banner-art::after { inset: 36px; border-bottom-color: rgba(255,207,157,.7); animation: orbit 32s linear infinite reverse; }
+    .menu-layout { display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 25px; align-items: start; }
+    .menu-main { min-width: 0; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 15px; }
+    .section-heading h2 { margin: 0; font-family: Georgia, serif; font-size: 21px; font-weight: 500; }
+    .section-intro { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .section-heading span { color: var(--muted); font-size: 10px; }
+    .categories { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 13px; margin-bottom: 8px; scrollbar-width: none; }
+    .categories::-webkit-scrollbar { display: none; }
+    .category-btn { flex: 0 0 auto; padding: 8px 13px; color: #6f6258; background: #fff; border: 1px solid var(--line); border-radius: 24px; font-size: 10px; font-weight: 650; transition: color .2s ease, background .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+    .category-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(38,48,34,.08); }
+    .category-btn.active { color: #fff; background: var(--green); border-color: var(--green); animation: badge-pop .25s ease; }
+    .dish-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .dish-card { overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 13px; animation: rise-in .52s cubic-bezier(.22,1,.36,1) both; animation-delay: var(--stagger, 0ms); transition: border-color .28s ease, box-shadow .28s ease, transform .38s cubic-bezier(.22,1,.36,1); }
+    .dish-card:hover { border-color: #e7bd95; box-shadow: var(--shadow); transform: translateY(-4px); }
+    .dish-image > span { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+    .dish-card:hover .dish-image > span { transform: scale(1.12) rotate(-4deg); }
+    .dish-image { position: relative; display: grid; height: 138px; place-items: center; overflow: hidden; background: linear-gradient(135deg, #fff8f1, #f4d8bc); font-size: 61px; }
+    .dish-image::after { position: absolute; right: -25px; bottom: -43px; width: 120px; height: 120px; content: ""; background: rgba(255,255,255,.35); border-radius: 50%; }
+    .dish-tag { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 5px 8px; color: #91440f; background: rgba(255,255,255,.92); border-radius: 20px; font-size: 9px; font-weight: 700; }
+    .dish-info { padding: 12px 13px 13px; }
+    .dish-name-row { display: flex; gap: 7px; align-items: start; justify-content: space-between; }
+    .dish-name { font-size: 12px; font-weight: 750; line-height: 1.45; }
+    .dish-price { flex: 0 0 auto; color: var(--green-dark); font-size: 11px; font-weight: 750; }
+    .dish-description { min-height: 30px; margin: 5px 0 12px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .dish-unavailable { margin: -4px 0 9px; color: #a84c40; font-size: 10px; font-weight: 700; }
+    .dish-add { width: 100%; min-height: 32px; color: var(--green-dark); background: #fff2e4; border: 0; border-radius: 7px; font-size: 10px; font-weight: 700; transition: background .2s ease, transform .16s ease; }
+    .dish-add:hover { background: #ffe3c4; transform: translateY(-1px); }
+    .dish-add:disabled { color: #a1a49d; cursor: not-allowed; background: #f3f3f0; }
+    .cart { position: sticky; top: 95px; padding: 19px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 5px 20px rgba(38,48,34,.035); animation: rise-in .42s ease both; animation-delay: 100ms; }
+    .cart-heading { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+    .cart-heading h2 { margin: 0; font-family: Georgia, serif; font-size: 19px; font-weight: 500; }
+    .cart-badge { display: grid; min-width: 22px; height: 22px; place-items: center; padding: 0 6px; color: var(--green-dark); background: var(--green-pale); border-radius: 20px; font-size: 10px; font-weight: 750; }
+    .cart-badge.pulse { animation: badge-pop .32s ease; }
+    .table-select { width: 100%; padding: 10px 11px; margin: 14px 0; color: #51463d; background: #fffaf5; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; }
+    .cart-items { display: grid; max-height: 255px; gap: 12px; overflow: auto; }
+    .cart-empty { padding: 29px 10px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
+    .empty-icon { display: block; margin-bottom: 8px; font-size: 27px; }
+    .cart-item { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; animation: appear .22s ease both; }
+    .cart-item-name { font-size: 10px; font-weight: 700; }
+    .cart-item-price { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .quantity { display: flex; gap: 8px; align-items: center; }
+    .quantity button { display: grid; width: 24px; height: 24px; place-items: center; color: var(--green-dark); background: #fff1e2; border: 0; border-radius: 6px; font-size: 14px; }
+    .quantity span { min-width: 10px; font-size: 10px; font-weight: 700; text-align: center; }
+    .note-field { width: 100%; min-height: 54px; resize: vertical; padding: 9px 10px; margin-top: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; }
+    .note-field::placeholder { color: #a4a69e; }
+    .cart-total { display: flex; justify-content: space-between; padding: 14px 0; margin-top: 9px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 750; }
+    .cart-submit { width: 100%; }
+    .cart-footnote { margin: 9px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat-card { padding: 17px; background: #fff; border: 1px solid var(--line); border-radius: 12px; animation: rise-in .4s ease both; animation-delay: var(--stagger, 0ms); transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+    .stat-card:hover { border-color: #e7bd95; box-shadow: var(--shadow); transform: translateY(-3px); }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; }
+    .stat-label { color: var(--muted); font-size: 10px; font-weight: 600; }
+    .stat-icon { display: grid; width: 30px; height: 30px; place-items: center; color: var(--green); background: var(--green-pale); border-radius: 9px; }
+    .stat-value { margin-top: 13px; font-family: Georgia, serif; font-size: 25px; letter-spacing: -.5px; }
+    .stat-foot { margin-top: 5px; color: var(--muted); font-size: 9px; }
+    .panel { padding: 19px; background: #fff; border: 1px solid var(--line); border-radius: 13px; }
+    .panel-heading { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 17px; }
+    .panel-heading h2 { margin: 0; font-family: Georgia, serif; font-size: 18px; font-weight: 500; }
+    .panel-heading p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+    .customer-tracking { margin-bottom: 22px; }
+    .tracking-list { display: grid; gap: 10px; }
+    .tracking-card { padding: 13px; background: #fffaf5; border: 1px solid var(--line); border-radius: 10px; }
+    .tracking-card-top { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+    .tracking-order-number { font-size: 12px; font-weight: 750; }
+    .tracking-order-meta, .tracking-items, .tracking-updated { margin-top: 6px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .tracking-items { color: var(--ink); }
+    .tracking-message { margin: 8px 0 0; color: var(--green-dark); font-size: 11px; font-weight: 650; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(220px, .8fr); gap: 16px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 0 10px 10px; color: #9a9e95; border-bottom: 1px solid var(--line); font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+    td { padding: 12px 10px; border-bottom: 1px solid #f0f0eb; font-size: 10px; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .table-strong { font-weight: 750; }
+    .muted { color: var(--muted); }
+    .status { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 20px; font-size: 9px; font-weight: 700; }
+    .status.nouvelle { color: #94500f; background: #fff0dc; }
+    .status.preparation { color: #51463d; background: #eeeae6; }
+    .status.prete { color: #96470f; background: #ffe5c9; }
+    .status.servie { color: #64605c; background: #f1efed; }
+    .status.annulee { color: #a84c40; background: #faeae7; }
+    .empty-state { padding: 34px 14px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
+    .empty-state .empty-icon { font-size: 30px; }
+    .popular-list { display: grid; gap: 16px; }
+    .popular-item { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; }
+    .popular-emoji { display: grid; width: 32px; height: 32px; place-items: center; background: #fff1e2; border-radius: 9px; font-size: 17px; }
+    .popular-name { font-size: 10px; font-weight: 700; }
+    .popular-count { margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .popular-revenue { color: var(--green-dark); font-size: 10px; font-weight: 700; }
+    .order-columns { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 15px; align-items: start; }
+    .order-column { padding: 13px; background: #f3eee9; border-radius: 12px; }
+    .column-heading { display: flex; gap: 8px; align-items: center; margin: 1px 2px 12px; font-size: 11px; font-weight: 750; }
+    .column-dot { width: 8px; height: 8px; background: var(--orange); border-radius: 50%; }
+    .order-column:nth-child(2) .column-dot { background: #81776f; }
+    .order-column:nth-child(3) .column-dot { background: var(--orange); }
+    .column-count { display: grid; min-width: 19px; height: 19px; place-items: center; padding: 0 5px; margin-left: auto; color: #74776f; background: #fff; border-radius: 20px; font-size: 9px; }
+    .order-stack { display: grid; gap: 10px; }
+    .order-card { padding: 13px; background: #fff; border: 1px solid #e9ded3; border-radius: 10px; box-shadow: 0 3px 8px rgba(35,29,24,.04); animation: rise-in .35s ease both; animation-delay: var(--stagger, 0ms); transition: box-shadow .2s ease, transform .2s ease; }
+    .order-card:hover { box-shadow: 0 8px 18px rgba(35,29,24,.1); transform: translateY(-2px); }
+    .order-card-top { display: flex; align-items: start; justify-content: space-between; }
+    .order-number { font-size: 11px; font-weight: 800; }
+    .order-time { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .order-table { padding: 5px 7px; color: var(--green-dark); background: var(--green-pale); border-radius: 6px; font-size: 9px; font-weight: 750; }
+    .order-lines { display: grid; gap: 7px; padding: 12px 0; margin: 9px 0; border-top: 1px solid #f0e9e2; border-bottom: 1px solid #f0e9e2; }
+    .order-line { display: flex; gap: 7px; color: #5f5751; font-size: 10px; line-height: 1.4; }
+    .order-line strong { color: var(--ink); }
+    .order-note { padding: 8px; margin-bottom: 10px; color: #744317; background: #fff2e2; border-radius: 6px; font-size: 9px; line-height: 1.45; }
+    .order-card-bottom { display: flex; align-items: center; justify-content: space-between; }
+    .order-total { color: var(--green-dark); font-size: 10px; font-weight: 800; }
+    .manage-list { display: grid; gap: 10px; }
+    .manage-row { display: grid; grid-template-columns: 42px minmax(0,1fr) auto auto; gap: 12px; align-items: center; padding: 11px; background: #fff; border: 1px solid var(--line); border-radius: 10px; animation: rise-in .35s ease both; animation-delay: var(--stagger, 0ms); transition: border-color .2s ease, transform .2s ease; }
+    .manage-row:hover { border-color: #e7bd95; transform: translateX(2px); }
+    .manage-emoji { display: grid; width: 42px; height: 42px; place-items: center; background: #fff1e2; border-radius: 9px; font-size: 21px; }
+    .manage-name { font-size: 11px; font-weight: 750; }
+    .manage-meta { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .staff-list { display: grid; gap: 9px; margin-top: 18px; }
+    .staff-row { display: flex; gap: 10px; align-items: center; padding: 11px; background: #fffaf5; border: 1px solid var(--line); border-radius: 9px; }
+    .staff-avatar { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; color: var(--green-dark); background: var(--green-pale); border-radius: 50%; font-size: 11px; font-weight: 750; }
+    .staff-email { min-width: 0; overflow-wrap: anywhere; font-size: 11px; font-weight: 700; }
+    .staff-role { margin-left: auto; color: var(--muted); font-size: 10px; }
+    .staff-help { margin: 0 0 16px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .availability { font-size: 9px; font-weight: 700; }
+    .availability.on { color: var(--green); }
+    .availability.off { color: var(--red); }
+    .management-grid { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(240px,.7fr); gap: 16px; align-items: start; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: grid; gap: 6px; margin-bottom: 11px; }
+    .field label { color: #6d7369; font-size: 10px; font-weight: 650; }
+    .field input, .field select { width: 100%; min-height: 37px; padding: 8px 10px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; }
+    .password-control { display: flex; gap: 6px; align-items: stretch; }
+    .password-control input { width: auto; min-width: 0; flex: 1; }
+    .password-toggle { min-height: 37px; padding: 0 10px; color: #51463d; background: #fff1e2; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; font-weight: 650; }
+    .table-manage-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #f0f0eb; animation: rise-in .35s ease both; animation-delay: var(--stagger, 0ms); }
+    .table-manage-row:last-child { border-bottom: 0; }
+    .table-manage-name { font-size: 11px; font-weight: 750; }
+    .table-manage-link { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .table-actions { display: flex; gap: 6px; }
+    .access-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: end; }
+    .access-note { margin: 0 0 14px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .table-qr { display: block; width: 52px; height: 52px; padding: 3px; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+    .qr-placeholder { display: grid; width: 52px; height: 52px; place-items: center; padding: 4px; color: var(--muted); background: #faf6f1; border: 1px dashed #dfc7b1; border-radius: 6px; font-size: 8px; line-height: 1.3; text-align: center; }
+    .link-button { padding: 6px 8px; color: var(--green-dark); background: #fff1e2; border: 0; border-radius: 6px; font-size: 9px; font-weight: 700; }
+    .modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(24,30,23,.4); animation: appear .2s ease both; }
+    .modal { width: min(400px, 100%); padding: 24px; background: #fff; border-radius: 16px; box-shadow: 0 20px 70px rgba(0,0,0,.2); text-align: center; animation: modal-pop .42s cubic-bezier(.22,1,.36,1) both; }
+    .modal-icon { display: grid; width: 56px; height: 56px; place-items: center; margin: 0 auto 15px; color: var(--green-dark); background: var(--green-pale); border-radius: 50%; font-size: 25px; }
+    .modal h2 { margin: 0; font-family: Georgia, serif; font-size: 24px; font-weight: 500; }
+    .modal p { color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .confirmation-number { padding: 12px; margin: 17px 0; color: var(--green-dark); background: #fff1e2; border-radius: 9px; font-size: 18px; font-weight: 800; letter-spacing: 1px; }
+    .modal .button { width: 100%; }
+    .toast { position: fixed; z-index: 30; right: 24px; bottom: 24px; max-width: min(360px, calc(100vw - 32px)); padding: 12px 16px; color: #fff; background: #29352a; border-radius: 9px; box-shadow: var(--shadow); font-size: 11px; animation: toast-in .25s ease both; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    .mobile-nav { display: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 1050px) {
+      .app { grid-template-columns: 218px minmax(0,1fr); }
+      .content { padding-right: 25px; padding-left: 25px; }
+      .topbar { padding-right: 25px; padding-left: 25px; }
+      .menu-layout { grid-template-columns: minmax(0,1fr) 285px; gap: 16px; }
+      .dish-image { height: 120px; }
+      .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 900px) {
+      .app { display: block; padding-bottom: 65px; }
+      .sidebar { display: none; }
+      .topbar { height: 60px; padding: 0 18px; }
+      .content { padding: 25px 18px 40px; }
+      .mobile-nav { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(5,1fr); padding: 7px 5px calc(7px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid var(--line); backdrop-filter: blur(12px); }
+      .mobile-nav .nav-btn { display: grid; gap: 3px; justify-items: center; padding: 6px 2px; font-size: 9px; }
+      .mobile-nav .nav-btn.active { color: var(--green-dark); background: var(--green-pale); }
+      .mobile-nav .nav-icon { font-size: 16px; }
+      .mobile-nav .nav-count { position: absolute; margin: -20px 0 0 24px; }
+      .menu-layout { grid-template-columns: minmax(0,1fr) 270px; gap: 13px; }
+      .client-banner { min-height: 170px; }
+      .banner-art { right: -80px; opacity: .7; }
+      .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .order-columns { grid-template-columns: 1fr; }
+      .order-column { min-height: 130px; }
+    }
+    @media (max-width: 600px) {
+      .topbar { padding: 0 15px; }
+      .date-label { display: none; }
+      .topbar-right { gap: 7px; }
+      .topbar-right .open-label { display: none; }
+      .topbar-right .button { min-height: 32px; padding: 0 10px; font-size: 10px; }
+      .content { padding: 22px 14px 32px; }
+      .page-heading { align-items: start; }
+      .page-heading > .button { flex: 0 0 auto; min-height: 35px; padding: 0 10px; font-size: 10px; }
+      .menu-layout { grid-template-columns: 1fr; }
+      .cart { position: static; grid-row: 2; }
+      .cart-items { max-height: 170px; }
+      .dish-grid { gap: 9px; }
+      .dish-image { height: 112px; font-size: 51px; }
+      .dish-info { padding: 10px; }
+      .client-banner { min-height: 162px; padding: 21px; margin-bottom: 22px; }
+      .banner-art { top: -22px; right: -135px; width: 235px; height: 235px; font-size: 98px; }
+      .banner-copy { max-width: 75%; }
+      .banner-description { font-size: 10px; }
+      .dashboard-grid, .management-grid { grid-template-columns: 1fr; }
+      .stats-grid { gap: 9px; }
+      .stat-card { padding: 13px; }
+      .stat-value { font-size: 22px; }
+      .manage-row { grid-template-columns: 38px minmax(0,1fr) auto; gap: 9px; }
+      .manage-emoji { width: 38px; height: 38px; }
+      .manage-row .button { grid-column: 2 / -1; justify-self: end; }
+      .form-row { grid-template-columns: 1fr; gap: 0; }
+      .panel { padding: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">✳</div>
+        <div><div class="brand-name">Le Bon Goût</div><div class="brand-caption">La bonne cuisine, simplement.</div></div>
+      </div>
+      <div class="nav-label">Espace de travail</div>
+      <nav class="nav" id="desktop-nav"></nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><strong>Une question ?</strong><p>Votre espace restaurant, pensé pour une équipe aux petits soins.</p></div>
+        <div class="profile"><div class="avatar">BG</div><div><div class="profile-name" id="profile-name">Espace client</div><div class="profile-role" id="profile-role">Commande à table</div></div></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumbs">Le Bon Goût <span aria-hidden="true"> / </span> <strong id="breadcrumb">Accueil</strong></div>
+        <div class="topbar-right"><div class="open-label"><span class="open-dot"></span> Restaurant ouvert</div><div class="date-label" id="current-date"></div><button class="button secondary small" id="login-button" aria-label="Connexion de l’équipe">Connexion équipe</button><button class="button secondary small" id="logout-button" hidden>Déconnexion</button></div>
+      </header>
+      <div class="content">
+        <section class="page active" id="page-client">
+          <div class="client-banner">
+            <div class="banner-copy"><div class="banner-kicker">Bienvenue chez Le Bon Goût</div><div class="banner-title">Nous sommes ravis<br>de vous accueillir.</div><p class="banner-description">Installez-vous confortablement et découvrez une cuisine généreuse, préparée avec soin. Votre table est prête, il ne vous reste qu’à choisir.</p><button class="button secondary banner-cta" data-page="menu">Entrer dans le menu et commander ↓</button></div>
+            <div class="banner-art" aria-hidden="true">🍲</div>
+          </div>
+          <div class="welcome-note"><span class="welcome-note-icon" aria-hidden="true">✦</span><div><strong>Un moment gourmand vous attend</strong><p>Parcourez le menu, composez votre commande et suivez sa préparation directement depuis votre téléphone.</p></div></div>
+        </section>
+        <section class="page" id="page-menu">
+          <div class="page-heading"><div><div class="eyebrow">Le Bon Goût · votre table</div><h1>Menu & commande</h1><p class="subtitle">Choisissez vos plats et envoyez votre commande directement en cuisine, sans compte.</p></div><button class="button secondary small" data-page="client">← Retour à l’accueil</button></div>
+          <section class="panel customer-tracking" id="customer-tracking" hidden>
+            <div class="panel-heading"><div><h2>Suivi de mes commandes</h2><p id="customer-tracking-message">Mise à jour automatique, sans compte.</p></div><button class="button secondary small" data-refresh-tracking>Actualiser</button></div>
+            <div class="tracking-list" id="tracking-list"></div>
+          </section>
+          <div class="menu-layout">
+            <div class="menu-main">
+              <div class="section-heading" id="customer-menu"><div><h2>Découvrez nos plats</h2><p class="section-intro">Une sélection gourmande, préparée avec soin.</p></div><span id="menu-count"></span></div>
+              <div class="categories" id="categories"></div>
+              <div class="dish-grid" id="dish-grid"></div>
+            </div>
+            <aside class="cart">
+              <div class="cart-heading"><h2>Votre commande</h2><span class="cart-badge" id="cart-count">0</span></div>
+              <label class="sr-only" for="table-select">Votre table</label>
+              <select class="table-select" id="table-select" aria-label="Choisir votre table"></select>
+              <div class="cart-items" id="cart-items"></div>
+              <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
+              <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
+              <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="true">→</span></button>
+              <p class="cart-footnote">Le règlement s’effectue directement auprès de l’équipe.</p>
+            </aside>
+          </div>
+        </section>
+        <section class="page" id="page-kitchen">
+          <div class="page-heading"><div><div class="eyebrow">En temps réel</div><h1>Bienvenue en cuisine 👋</h1><p class="subtitle">Les commandes arrivent ici dès leur validation. À vous de jouer, chef.</p></div><div class="open-label"><span class="open-dot"></span> Service en cours</div></div>
+          <div class="order-columns" id="kitchen-columns"></div>
+        </section>
+        <section class="page" id="page-floor">
+          <div class="page-heading"><div><div class="eyebrow">Côté salle</div><h1>Bienvenue en salle 👋</h1><p class="subtitle">Gardez un œil sur les tables et apportez les plats dès qu’ils sont prêts.</p></div><div class="open-label"><span class="open-dot"></span> Service en cours</div></div>
+          <div class="panel"><div class="panel-heading"><div><h2>Commandes actives</h2><p>Les plats prêts à servir apparaissent en premier.</p></div><span class="status prete" id="ready-count">0 prête</span></div><div class="table-wrap" id="floor-table"></div></div>
+        </section>
+        <section class="page" id="page-dashboard">
+          <div class="page-heading"><div><div class="eyebrow">Votre activité</div><h1>Bienvenue dans votre espace, équipe 👋</h1><p class="subtitle">Un aperçu clair de votre service et des plats qui font l’unanimité.</p></div><span class="open-label"><span class="open-dot"></span> Aujourd’hui</span></div>
+          <div class="stats-grid" id="stats-grid"></div>
+          <div class="dashboard-grid">
+            <div class="panel"><div class="panel-heading"><div><h2>Commandes récentes</h2><p>Les dernières commandes du restaurant.</p></div><button class="button secondary small" data-page="floor">Voir le service →</button></div><div class="table-wrap" id="recent-orders"></div></div>
+            <div class="panel"><div class="panel-heading"><div><h2>Plats populaires</h2><p>Les préférés de vos clients.</p></div></div><div class="popular-list" id="popular-list"></div></div>
+          </div>
+        </section>
+        <section class="page" id="page-manage">
+          <div class="page-heading"><div><div class="eyebrow">Configuration</div><h1>Votre restaurant</h1><p class="subtitle">Gérez votre carte et les tables de votre salle en un seul endroit.</p></div></div>
+          <div class="panel" style="margin-bottom:16px"><div class="panel-heading"><div><h2>Adresse publique & QR codes</h2><p>Indiquez l’adresse de votre site une fois celui-ci hébergé.</p></div></div><p class="access-note">Les QR codes ouvrent l’accueil du restaurant avec la table déjà sélectionnée. Le client entre ensuite dans le menu pour consulter les produits et commander sans compte. L’adresse doit être accessible depuis les téléphones des clients ; une adresse locale ou un fichier de votre ordinateur ne fonctionnera pas.</p><form class="access-form" id="public-url-form"><div class="field" style="margin:0"><label for="public-app-url">URL publique du menu</label><input id="public-app-url" type="url" placeholder="https://mon-restaurant.fr" maxlength="300" autocomplete="url" required></div><button class="button" type="submit">Enregistrer l’adresse</button></form></div>
+          <div class="management-grid">
+            <div class="panel"><div class="panel-heading"><div><h2>La carte</h2><p>Activez ou masquez un plat selon sa disponibilité.</p></div><button class="button small" id="add-dish-button">＋ Nouveau plat</button></div><div class="manage-list" id="manage-dishes"></div></div>
+            <div class="panel"><div class="panel-heading"><div><h2>Tables 1 à 100</h2><p>Générez et imprimez le QR code de chaque table.</p></div></div><div id="manage-tables" style="margin-top:14px"></div></div>
+          </div>
+          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Invitez les cuisiniers et les serveurs par courriel.</p></div></div><p class="staff-help">Saisissez leur adresse et choisissez leur rôle. Un code à usage unique sera envoyé à cette adresse ; le membre pourra alors créer son mot de passe et activer son compte. Le code expire après 10 minutes.</p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse courriel</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><button class="button" type="submit">Envoyer le code d’invitation</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <nav class="mobile-nav" id="mobile-nav" aria-label="Navigation principale"></nav>
+  <div id="overlay-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <script nonce="__CSP_NONCE__">
+    const publicUrlStorageKey = "le-bon-gout-public-url";
+    const trackingStorageKey = "le-bon-gout-order-tracking";
+    let state = { dishes: [], tables: [], orders: [], staff: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false };
+    let cart = {};
+    let selectedCategory = "Tout";
+    let currentPage = "client";
+    let toastTimer;
+    let staffCreationRequested = false;
+    const navigation = [
+      { id: "client", label: "Accueil", icon: "⌂", roles: ["admin"] },
+      { id: "menu", label: "Menu & commande", mobileLabel: "Commander", icon: "♨", roles: ["admin"] },
+      { id: "kitchen", label: "Cuisine", icon: "♨", roles: ["admin", "kitchen"], count: true },
+      { id: "floor", label: "Salle & commandes", icon: "♧", roles: ["admin", "service"], count: true },
+      { id: "dashboard", label: "Tableau de bord", icon: "▥", roles: ["admin"] },
+      { id: "manage", label: "Gestion", icon: "⚙", roles: ["admin"] },
+      { id: "login", label: "Connexion équipe", icon: "↗", roles: [] }
+    ];
+    const pageTitles = { client: "Accueil", menu: "Menu & commande", kitchen: "Cuisine", floor: "Salle & commandes", dashboard: "Tableau de bord", manage: "Gestion" };
+    const roleLabels = { admin: "Administrateur", kitchen: "Cuisine", service: "Service en salle" };
+    const money = value => new Intl.NumberFormat("fr-FR").format(value) + " FCFA";
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    async function apiRequest(path, options = {}) {
+      if (window.location.protocol === "file:") {
+        throw new Error("Lancez l’application avec npm start, puis ouvrez http://localhost:3000.");
+      }
+      const method = options.method || "GET";
+      const headers = { Accept: "application/json", ...options.headers };
+      if (options.body !== undefined) headers["Content-Type"] = "application/json";
+      if (!["GET", "HEAD", "OPTIONS"].includes(method) && state.csrfToken) headers["X-CSRF-Token"] = state.csrfToken;
+      const response = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
+      const text = await response.text();
+      let payload = {};
+      if (text) {
+        try {
+          payload = JSON.parse(text);
+        } catch (error) {
+          throw new Error("Réponse serveur illisible. Réessayez plus tard.");
+        }
+      }
+      if (!response.ok) {
+        const error = new Error(payload.error || `La requête a échoué (${response.status}).`);
+        error.status = response.status;
+        throw error;
+      }
+      return payload;
+    }
+    async function refreshOrders() {
+      state.orders = await apiRequest("/api/orders");
+    }
+    function loadTrackingTokens() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(trackingStorageKey) || "[]");
+        return Array.isArray(saved)
+          ? [...new Set(saved.filter(token => typeof token === "string" && /^[a-f0-9]{64}$/.test(token)))].slice(0, 20)
+          : [];
+      } catch (error) {
+        console.error("Impossible de lire les suivis de commande enregistrés.", error);
+        showToast("Les suivis précédents ne sont pas accessibles sur cet appareil.");
+        return [];
+      }
+    }
+    function rememberTrackingToken(token) {
+      state.trackingTokens = [token, ...state.trackingTokens.filter(saved => saved !== token)].slice(0, 20);
+      try {
+        localStorage.setItem(trackingStorageKey, JSON.stringify(state.trackingTokens));
+        return true;
+      } catch (error) {
+        console.error("Impossible d’enregistrer le suivi de commande.", error);
+        return false;
+      }
+    }
+    async function refreshTrackedOrders() {
+      if (!state.trackingTokens.length) {
+        state.trackedOrders = [];
+        state.trackingError = "";
+        renderCustomerTracking();
+        return;
+      }
+      try {
+        const orders = await Promise.all(state.trackingTokens.map(token =>
+          apiRequest(`/api/customer/orders/${encodeURIComponent(token)}`)
+        ));
+        state.trackedOrders = orders.sort((a, b) => b.createdAt - a.createdAt);
+        state.trackingError = "";
+      } catch (error) {
+        state.trackingError = "Suivi temporairement indisponible. Vérifiez votre connexion puis réessayez.";
+        renderCustomerTracking();
+        throw error;
+      }
+      renderCustomerTracking();
+    }
+    function renderCustomerTracking() {
+      const section = document.getElementById("customer-tracking");
+      section.hidden = !state.trackingTokens.length && !state.trackedOrders.length;
+      if (section.hidden) return;
+      document.getElementById("customer-tracking-message").textContent =
+        state.trackingError || "Mise à jour automatique, sans compte.";
+      document.getElementById("tracking-list").innerHTML = state.trackedOrders.length
+        ? state.trackedOrders.map(order => {
+          const descriptions = {
+            nouvelle: "Commande reçue. La cuisine va bientôt la préparer.",
+            preparation: "Votre commande est en préparation.",
+            prete: "Votre commande est prête. Un serveur arrive à votre table.",
+            servie: "Commande servie. Bon appétit !"
+          };
+          const items = order.items.map(item => `${item.quantity}× ${escapeHtml(item.name)}`).join(" · ");
+          return `<article class="tracking-card"><div class="tracking-card-top"><div class="tracking-order-number">Commande #${escapeHtml(order.number)}</div><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></div><div class="tracking-order-meta">${escapeHtml(order.tableName)} · passée à ${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div><div class="tracking-items">${items}</div><p class="tracking-message">${escapeHtml(descriptions[order.status] || "Statut de commande mis à jour.")}</p><div class="tracking-updated">Dernière mise à jour : ${new Date(order.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></article>`;
+        }).join("")
+        : `<div class="empty-state">${escapeHtml(state.trackingError || "Chargement de vos commandes…")}</div>`;
+    }
+    async function initializeApp() {
+      try {
+        const session = await apiRequest("/api/session");
+        state.csrfToken = session.csrfToken;
+        state.user = session.user;
+        state.adminSetupAvailable = session.adminSetupAvailable;
+        state.trackingTokens = loadTrackingTokens();
+        const bootstrap = await apiRequest("/api/bootstrap");
+        state.dishes = bootstrap.dishes;
+        state.tables = bootstrap.tables;
+        currentPage = initialTable ? "client" : homePageForCurrentUser();
+        try {
+          const savedUrl = localStorage.getItem(publicUrlStorageKey);
+          state.publicUrl = normalizePublicUrl(savedUrl || "");
+        } catch (error) {
+          console.error("Impossible de lire l’adresse publique enregistrée.", error);
+          showToast("Impossible de lire la configuration des QR codes.");
+        }
+        if (state.user) await refreshOrders();
+        renderPage();
+        if (state.trackingTokens.length) {
+          refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
+        }
+      } catch (error) {
+        console.error("Impossible d’initialiser l’application sécurisée.", error);
+        showToast(error.message || "Serveur indisponible. Démarrez l’application avec npm start.");
+        document.getElementById("submit-order").disabled = true;
+      }
+    }
+    function canAccessPage(page) {
+      const item = navigation.find(entry => entry.id === page);
+      if (!item || page === "login") return false;
+      if (!state.user) return page === "client" || page === "menu";
+      return state.user.role === "admin" || item.roles.includes(state.user.role);
+    }
+    function homePageForCurrentUser() {
+      if (!state.user) return "client";
+      return { admin: "dashboard", kitchen: "kitchen", service: "floor" }[state.user.role] || "client";
+    }
+    async function navigateTo(page) {
+      if (page === "login") {
+        openLoginForm();
+        return;
+      }
+      if (!canAccessPage(page)) {
+        showToast("Connectez-vous avec un compte autorisé pour accéder à cet espace.");
+        return;
+      }
+      try {
+        if (state.user && page !== "client" && page !== "menu") await refreshOrders();
+        currentPage = page;
+        renderPage();
+        if (page === "menu") document.getElementById("customer-menu").scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    function showToast(message) {
+      const root = document.getElementById("toast-root");
+      root.innerHTML = `<div class="toast">${escapeHtml(message)}</div>`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { root.innerHTML = ""; }, 3200);
+    }
+    function getOrderCount(status) { return state.orders.filter(order => order.status === status).length; }
+    function renderNavigation() {
+      const visible = state.user
+        ? navigation.filter(item => item.id !== "login" && (state.user.role === "admin" || item.roles.includes(state.user.role)))
+        : navigation.filter(item => item.id === "client" || item.id === "menu" || item.id === "login");
+      const makeButtons = () => visible.map(item => {
+        const count = item.id === "kitchen" ? getOrderCount("nouvelle") : item.id === "floor" ? getOrderCount("prete") : 0;
+        return `<button class="nav-btn ${currentPage === item.id ? "active" : ""}" data-page="${item.id}" ${item.id === currentPage ? 'aria-current="page"' : ""}><span class="nav-icon">${item.icon}</span><span>${escapeHtml(item.mobileLabel || item.label)}</span>${count ? `<span class="nav-count">${count}</span>` : ""}</button>`;
+      }).join("");
+      document.getElementById("desktop-nav").innerHTML = makeButtons();
+      const mobileNav = document.getElementById("mobile-nav");
+      mobileNav.innerHTML = makeButtons();
+      mobileNav.style.gridTemplateColumns = `repeat(${visible.length}, minmax(0, 1fr))`;
+      document.getElementById("login-button").hidden = Boolean(state.user);
+      document.getElementById("logout-button").hidden = !state.user;
+      document.getElementById("profile-name").textContent = state.user?.email || "Espace client";
+      document.getElementById("profile-role").textContent = state.user ? roleLabels[state.user.role] || "Équipe" : "Commande à table";
+    }
+    function renderPage() {
+      if (!canAccessPage(currentPage)) currentPage = homePageForCurrentUser();
+      document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "page-" + currentPage));
+      document.getElementById("breadcrumb").textContent = pageTitles[currentPage];
+      renderNavigation();
+      if (currentPage === "menu") renderMenu();
+      if (currentPage === "kitchen") renderKitchen();
+      if (currentPage === "floor") renderFloor();
+      if (currentPage === "dashboard") renderDashboard();
+      if (currentPage === "manage") {
+        renderManagement();
+        loadStaffMembers().catch(error => {
+          console.error("Impossible de charger les comptes de l’équipe.", error);
+          showToast(error.message);
+        });
+      }
+    }
+    async function loadStaffMembers() {
+      state.staff = await apiRequest("/api/staff");
+      document.getElementById("staff-list").innerHTML = state.staff.length
+        ? state.staff.map((member, index) => `<div class="staff-row" style="--stagger:${Math.min(index, 8) * 40}ms"><span class="staff-avatar" aria-hidden="true">${member.role === "kitchen" ? "♨" : "♧"}</span><span class="staff-email">${escapeHtml(member.email)}</span><span class="staff-role">${escapeHtml(roleLabels[member.role] || member.role)}</span></div>`).join("")
+        : '<div class="empty-state">Aucun compte de cuisinier ou de serveur pour le moment.</div>';
+    }
+    function renderMenu() {
+      const categories = ["Tout", ...new Set(state.dishes.map(dish => dish.category))];
+      if (!categories.includes(selectedCategory)) selectedCategory = "Tout";
+      document.getElementById("categories").innerHTML = categories.map(category => `<button class="category-btn ${category === selectedCategory ? "active" : ""}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("");
+      const visible = state.dishes.filter(dish => selectedCategory === "Tout" || dish.category === selectedCategory);
+      document.getElementById("menu-count").textContent = `${visible.length} ${visible.length > 1 ? "délices" : "délice"}`;
+      document.getElementById("dish-grid").innerHTML = visible.length ? visible.map((dish, index) => `
+        <article class="dish-card" style="--stagger:${Math.min(index, 8) * 45}ms">
+          <div class="dish-image"><span>${escapeHtml(dish.emoji || "🍽️")}</span>${dish.popular ? '<span class="dish-tag">✦ Populaire</span>' : ""}</div>
+          <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible pour le moment</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" aria-label="Ajouter ${escapeHtml(dish.name)} au panier" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter au panier" : "Indisponible"}</button></div>
+        </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
+      const select = document.getElementById("table-select");
+      const previous = select.value || initialTable;
+      select.innerHTML = state.tables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
+      if (state.tables.some(table => table.id === previous)) select.value = previous;
+      renderCart();
+    }
+    function renderCart(animate = false) {
+      const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
+      const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+      const badge = document.getElementById("cart-count");
+      badge.textContent = count;
+      if (animate) {
+        badge.classList.remove("pulse");
+        void badge.offsetWidth;
+        badge.classList.add("pulse");
+      }
+      document.getElementById("cart-items").innerHTML = lines.length ? lines.map(({ dish, quantity }) => `
+        <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
+        <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !</div>';
+      document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
+      document.getElementById("submit-order").disabled = !lines.length || !state.tables.length;
+    }
+    function renderKitchen() {
+      const columns = [
+        { status: "nouvelle", title: "Nouvelles", button: "Lancer la préparation", next: "preparation" },
+        { status: "preparation", title: "En préparation", button: "Marquer comme prête", next: "prete" },
+        { status: "prete", title: "Prêtes à servir", button: null, next: null }
+      ];
+      document.getElementById("kitchen-columns").innerHTML = columns.map(column => {
+        const orders = state.orders.filter(order => order.status === column.status).sort((a, b) => a.createdAt - b.createdAt);
+        return `<div class="order-column"><div class="column-heading"><span class="column-dot"></span>${column.title}<span class="column-count">${orders.length}</span></div><div class="order-stack">${orders.length ? orders.map((order, index) => orderCard(order, column, index)).join("") : '<div class="empty-state">Tout est calme ici ✨</div>'}</div></div>`;
+      }).join("");
+    }
+    function orderCard(order, column, index) {
+      const table = state.tables.find(item => item.id === order.tableId);
+      const lines = order.items.map(item => `<div class="order-line"><strong>${item.quantity}×</strong> ${escapeHtml(item.name)}</div>`).join("");
+      return `<article class="order-card" style="--stagger:${Math.min(index, 8) * 55}ms"><div class="order-card-top"><div><div class="order-number">#${escapeHtml(order.number)}</div><div class="order-time">${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></div><span class="order-table">${escapeHtml(table ? table.name : order.tableName)}</span></div><div class="order-lines">${lines}</div>${order.note ? `<div class="order-note">💬 ${escapeHtml(order.note)}</div>` : ""}<div class="order-card-bottom"><span class="order-total">${money(order.total)}</span>${column.button ? `<button class="button small" data-status="${escapeHtml(order.id)}" data-next="${escapeHtml(column.next)}">${column.button} →</button>` : '<span class="status prete">À servir</span>'}</div></article>`;
+    }
+    function renderFloor() {
+      const activeOrders = state.orders.filter(order => ["nouvelle", "preparation", "prete"].includes(order.status)).sort((a, b) => (a.status === "prete" ? -1 : 0) - (b.status === "prete" ? -1 : 0) || a.createdAt - b.createdAt);
+      const ready = activeOrders.filter(order => order.status === "prete").length;
+      document.getElementById("ready-count").textContent = `${ready} ${ready > 1 ? "prêtes" : "prête"}`;
+      document.getElementById("floor-table").innerHTML = activeOrders.length ? `<table><thead><tr><th>Commande</th><th>Table</th><th>Heure</th><th>Articles</th><th>Total</th><th>Statut</th><th></th></tr></thead><tbody>${activeOrders.map(order => {
+        const table = state.tables.find(item => item.id === order.tableId);
+        return `<tr><td class="table-strong">#${escapeHtml(order.number)}</td><td>${escapeHtml(table ? table.name : order.tableName)}</td><td>${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${order.items.reduce((sum, item) => sum + item.quantity, 0)} article(s)</td><td>${money(order.total)}</td><td><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></td><td>${order.status === "prete" ? `<button class="button small" data-status="${escapeHtml(order.id)}" data-next="servie">Servie ✓</button>` : ""}</td></tr>`;
+      }).join("")}</tbody></table>` : '<div class="empty-state"><span class="empty-icon">🪑</span>Aucune commande en cours.<br>Les nouvelles commandes apparaîtront ici.</div>';
+    }
+    function statusLabel(status) { return ({ nouvelle: "Nouvelle", preparation: "En préparation", prete: "Prête à servir", servie: "Servie", annulee: "Annulée" })[status] || status; }
+    function renderDashboard() {
+      const today = new Date();
+      const todayOrders = state.orders.filter(order => new Date(order.createdAt).toDateString() === today.toDateString() && order.status !== "annulee");
+      const revenue = todayOrders.reduce((sum, order) => sum + order.total, 0);
+      const sold = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0);
+      const stats = [
+        ["Ventes du jour", money(revenue), "Commandes non annulées", "↗"],
+        ["Commandes", todayOrders.length, "Depuis le début du service", "▤"],
+        ["Plats commandés", sold, "Toutes commandes confondues", "♨"],
+        ["En préparation", getOrderCount("nouvelle") + getOrderCount("preparation"), "À traiter en cuisine", "◷"]
+      ];
+      document.getElementById("stats-grid").innerHTML = stats.map(([label, value, foot, icon], index) => `<div class="stat-card" style="--stagger:${index * 65}ms"><div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon">${icon}</span></div><div class="stat-value">${value}</div><div class="stat-foot">${foot}</div></div>`).join("");
+      const recent = [...state.orders].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+      document.getElementById("recent-orders").innerHTML = recent.length ? `<table><thead><tr><th>Commande</th><th>Table</th><th>Heure</th><th>Total</th><th>Statut</th></tr></thead><tbody>${recent.map(order => {
+        const table = state.tables.find(item => item.id === order.tableId);
+        return `<tr><td class="table-strong">#${escapeHtml(order.number)}</td><td>${escapeHtml(table ? table.name : order.tableName)}</td><td>${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${money(order.total)}</td><td><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></td></tr>`;
+      }).join("")}</tbody></table>` : '<div class="empty-state">Les commandes validées apparaîtront ici.</div>';
+      const sales = {};
+      todayOrders.forEach(order => order.items.forEach(item => {
+        if (!sales[item.name]) sales[item.name] = { quantity: 0, revenue: 0, emoji: item.emoji };
+        sales[item.name].quantity += item.quantity;
+        sales[item.name].revenue += item.quantity * item.price;
+      }));
+      const popular = Object.entries(sales).sort((a, b) => b[1].quantity - a[1].quantity).slice(0, 5);
+      document.getElementById("popular-list").innerHTML = popular.length ? popular.map(([name, data]) => `<div class="popular-item"><div class="popular-emoji">${escapeHtml(data.emoji || "🍽️")}</div><div><div class="popular-name">${escapeHtml(name)}</div><div class="popular-count">${data.quantity} vendu${data.quantity > 1 ? "s" : ""}</div></div><div class="popular-revenue">${money(data.revenue)}</div></div>`).join("") : '<div class="empty-state">Les plats les plus commandés s’afficheront ici.</div>';
+    }
+    function tableUrl(table) {
+      const base = normalizePublicUrl(state.publicUrl);
+      if (!base) return "";
+      const url = new URL(base);
+      url.pathname = "/";
+      url.search = "";
+      url.hash = "";
+      url.searchParams.set("table", table.id);
+      return url.toString();
+    }
+    function normalizePublicUrl(value) {
+      if (!value) return "";
+      let url;
+      try {
+        url = new URL(value.trim());
+      } catch (error) {
+        return "";
+      }
+      if (url.protocol !== "https:") return "";
+      if (url.username || url.password) return "";
+      url.hash = "";
+      url.searchParams.delete("table");
+      return url.toString();
+    }
+    function renderManagement() {
+      document.getElementById("manage-dishes").innerHTML = state.dishes.map((dish, index) => `<div class="manage-row" style="--stagger:${Math.min(index, 8) * 35}ms"><div class="manage-emoji">${escapeHtml(dish.emoji || "🍽️")}</div><div><div class="manage-name">${escapeHtml(dish.name)}</div><div class="manage-meta">${escapeHtml(dish.category)} · ${money(dish.price)}</div></div><span class="availability ${dish.available ? "on" : "off"}">${dish.available ? "Disponible" : "Indisponible"}</span><button class="button secondary small" data-toggle-dish="${escapeHtml(dish.id)}">${dish.available ? "Masquer" : "Activer"}</button></div>`).join("");
+      const urlInput = document.getElementById("public-app-url");
+      urlInput.value = state.publicUrl || "";
+      document.getElementById("manage-tables").innerHTML = state.tables.length ? state.tables.map((table, index) => {
+        const link = tableUrl(table);
+        const qr = link ? `<img class="table-qr" src="/api/qr?data=${encodeURIComponent(link)}" alt="QR code de ${escapeHtml(table.name)}">` : '<div class="qr-placeholder">À générer après publication</div>';
+        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
+      }).join("") : '<div class="empty-state">Ajoutez une table pour commencer.</div>';
+    }
+    async function setOrderStatus(orderId, status) {
+      try {
+        await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/status`, { method: "POST", body: JSON.stringify({ status }) });
+        await refreshOrders();
+        renderPage();
+        const order = state.orders.find(item => item.id === orderId);
+        showToast(order ? `Commande #${order.number} · ${statusLabel(status).toLowerCase()}.` : "Statut de commande mis à jour.");
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    function updateQuantity(id, amount) {
+      const dish = state.dishes.find(item => item.id === id);
+      if (!dish || (amount > 0 && !dish.available)) return;
+      cart[id] = (cart[id] || 0) + amount;
+      if (cart[id] <= 0) delete cart[id];
+      renderCart(true);
+      if (amount > 0) showToast(`${dish.name} ajouté au panier.`);
+    }
+    async function submitOrder() {
+      const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
+      if (!lines.length) return;
+      if (!state.tables.some(table => table.id === document.getElementById("table-select").value)) {
+        showToast("Choisissez une table avant d’envoyer votre commande.");
+        return;
+      }
+      if (lines.some(line => !line.dish.available)) {
+        showToast("Un plat de votre panier n’est plus disponible. Vérifiez votre sélection.");
+        return;
+      }
+      const table = state.tables.find(item => item.id === document.getElementById("table-select").value);
+      const button = document.getElementById("submit-order");
+      button.disabled = true;
+      try {
+        const result = await apiRequest("/api/orders", {
+          method: "POST",
+          body: JSON.stringify({
+            tableId: table.id,
+            items: lines.map(({ dish, quantity }) => ({ dishId: dish.id, quantity })),
+            note: document.getElementById("order-note").value.trim()
+          })
+        });
+        const trackingSaved = rememberTrackingToken(result.trackingToken);
+        state.trackedOrders = [{
+          number: result.number,
+          tableName: table.name,
+          createdAt: result.createdAt,
+          updatedAt: result.createdAt,
+          status: "nouvelle",
+          items: lines.map(({ dish, quantity }) => ({ name: dish.name, quantity }))
+        }, ...state.trackedOrders.filter(order => order.number !== result.number)].slice(0, 20);
+        state.trackingError = "";
+        cart = {};
+        document.getElementById("order-note").value = "";
+        renderPage();
+        renderCustomerTracking();
+        if (!trackingSaved) showToast("Commande envoyée. Le suivi restera disponible tant que cette page est ouverte.");
+        refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
+        document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmation-title"><div class="modal-icon">✓</div><h2 id="confirmation-title">C’est commandé !</h2><p>La cuisine prépare votre commande. Suivez son avancement ici, sans créer de compte.</p><div class="confirmation-number">Commande #${escapeHtml(result.number)}</div><p>${escapeHtml(table.name)} · ${money(result.total)}</p><button class="button" id="view-tracking">Suivre ma commande</button></div></div>`;
+      } catch (error) {
+        showToast(error.message);
+        button.disabled = false;
+      }
+    }
+    function openLoginForm() {
+      staffCreationRequested = false;
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous pour accéder aux outils du restaurant.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse courriel</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">${state.adminSetupAvailable ? "Créer mon compte administrateur" : "Créer un compte (administrateur)"}</button><p id="staff-access-notice" hidden>Connectez-vous avec le compte administrateur pour créer les accès de l’équipe.</p><button class="button secondary" style="width:100%;margin-top:9px" id="finish-staff-registration">J’ai reçu un code d’invitation</button><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
+      document.getElementById("login-email").focus();
+    }
+    function openStaffRegistrationForm() {
+      staffCreationRequested = false;
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="staff-registration-title"><h2 id="staff-registration-title">Activer mon compte équipe</h2><p>Saisissez l’adresse invitée et le code reçu par courriel, puis choisissez votre mot de passe.</p><form id="staff-registration-form"><div class="field" style="text-align:left"><label for="registration-email">Adresse courriel invitée</label><input id="registration-email" type="email" autocomplete="email" maxlength="254" required></div><div class="field" style="text-align:left"><label for="registration-code">Code reçu (6 chiffres)</label><input id="registration-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div><div class="field" style="text-align:left"><label for="registration-password">Créer un mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="registration-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="registration-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="registration-confirm-password">Confirmer le mot de passe</label><div class="password-control"><input id="registration-confirm-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="registration-confirm-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Vérifier le code et activer</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
+      document.getElementById("registration-email").focus();
+    }
+    function openAdminSetupForm() {
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-setup-title"><h2 id="admin-setup-title">Créer votre compte administrateur</h2><p>Créez le premier compte de gestion du restaurant. Saisissez le code de configuration fourni par la personne qui gère le serveur.</p><form id="initial-admin-form"><div class="field" style="text-align:left"><label for="initial-admin-email">Adresse courriel</label><input id="initial-admin-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="initial-admin-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="initial-admin-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-confirm-password">Confirmer le mot de passe</label><div class="password-control"><input id="initial-admin-confirm-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-confirm-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-setup-token">Code de configuration</label><input id="initial-admin-setup-token" type="password" autocomplete="off" minlength="32" maxlength="256" required></div><button class="button" style="width:100%" type="submit">Créer mon compte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
+      document.getElementById("initial-admin-email").focus();
+    }
+    async function createInitialAdmin(form) {
+      const submit = form.querySelector('button[type="submit"]');
+      const password = document.getElementById("initial-admin-password").value;
+      if (password !== document.getElementById("initial-admin-confirm-password").value) {
+        showToast("Les mots de passe ne correspondent pas.");
+        return;
+      }
+      submit.disabled = true;
+      try {
+        const result = await apiRequest("/api/setup/admin", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("initial-admin-email").value.trim(),
+            password,
+            setupToken: document.getElementById("initial-admin-setup-token").value
+          })
+        });
+        state.user = result.user;
+        state.csrfToken = result.csrfToken;
+        state.adminSetupAvailable = false;
+        currentPage = "dashboard";
+        closeModal();
+        renderPage();
+        showToast("Votre compte administrateur est créé.");
+        refreshOrders().then(renderPage).catch(error => {
+          console.error("Impossible d’actualiser les commandes après la création du compte.", error);
+          showToast("Compte créé. Impossible d’actualiser les commandes pour le moment.");
+        });
+      } catch (error) {
+        showToast(error.message);
+        submit.disabled = false;
+      }
+    }
+    async function login(form) {
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const user = await apiRequest("/api/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("login-email").value.trim(),
+            password: document.getElementById("login-password").value
+          })
+        });
+        state.user = user.user;
+        state.csrfToken = user.csrfToken;
+        await refreshOrders();
+        const requestedStaffCreation = staffCreationRequested;
+        staffCreationRequested = false;
+        currentPage = requestedStaffCreation && state.user.role === "admin"
+          ? "manage"
+          : state.user.role === "kitchen" ? "kitchen" : state.user.role === "service" ? "floor" : "dashboard";
+        closeModal();
+        renderPage();
+        showToast("Connexion réussie.");
+        if (requestedStaffCreation && state.user.role !== "admin") {
+          showToast("La création des comptes est réservée à l’administrateur.");
+        } else if (requestedStaffCreation) {
+          window.requestAnimationFrame(() => {
+            document.getElementById("staff-form").scrollIntoView({ behavior: "smooth", block: "center" });
+            document.getElementById("staff-email").focus({ preventScroll: true });
+          });
+        }
+      } catch (error) {
+        showToast(error.message);
+        submit.disabled = false;
+      }
+    }
+    async function logout() {
+      try {
+        await apiRequest("/api/logout", { method: "POST" });
+        state.user = null;
+        state.orders = [];
+        state.csrfToken = "";
+        const session = await apiRequest("/api/session");
+        state.csrfToken = session.csrfToken;
+        state.adminSetupAvailable = session.adminSetupAvailable;
+        currentPage = "client";
+        renderPage();
+        showToast("Vous êtes déconnecté.");
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    async function toggleDishAvailability(id) {
+      const dish = state.dishes.find(item => item.id === id);
+      if (!dish) return;
+      try {
+        const result = await apiRequest(`/api/dishes/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ available: !dish.available })
+        });
+        dish.available = result.available;
+        if (!dish.available) delete cart[dish.id];
+        renderPage();
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    async function createStaffAccount(form) {
+      const emailInput = document.getElementById("staff-email");
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const invitation = await apiRequest("/api/staff/invitations", {
+          method: "POST",
+          body: JSON.stringify({
+            email: emailInput.value.trim(),
+            role: document.getElementById("staff-role").value
+          })
+        });
+        form.reset();
+        await loadStaffMembers();
+        showToast(`Code d’invitation envoyé à ${invitation.email}.`);
+      } catch (error) {
+        showToast(error.message);
+      } finally {
+        submit.disabled = false;
+      }
+    }
+    async function verifyStaffInvitation(form) {
+      const submit = form.querySelector('button[type="submit"]');
+      const password = document.getElementById("registration-password").value;
+      if (password !== document.getElementById("registration-confirm-password").value) {
+        showToast("Les mots de passe ne correspondent pas.");
+        return;
+      }
+      submit.disabled = true;
+      try {
+        const result = await apiRequest("/api/staff/verify", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("registration-email").value.trim(),
+            code: document.getElementById("registration-code").value.trim(),
+            password
+          })
+        });
+        state.user = result.user;
+        state.csrfToken = result.csrfToken;
+        currentPage = homePageForCurrentUser();
+        await refreshOrders();
+        closeModal();
+        renderPage();
+        showToast("Code confirmé : votre compte est activé.");
+      } catch (error) {
+        showToast(error.message);
+        submit.disabled = false;
+      }
+    }
+    async function reloadBootstrap() {
+      const bootstrap = await apiRequest("/api/bootstrap");
+      state.dishes = bootstrap.dishes;
+      state.tables = bootstrap.tables;
+    }
+    async function savePublicUrl() {
+      const input = document.getElementById("public-app-url");
+      const url = normalizePublicUrl(input.value);
+      if (!url) {
+        showToast("Saisissez une adresse publique valide commençant par https://.");
+        return;
+      }
+      state.publicUrl = url;
+      try {
+        localStorage.setItem(publicUrlStorageKey, url);
+        renderManagement();
+        showToast("Adresse enregistrée : les QR codes des tables sont prêts.");
+      } catch (error) {
+        console.error("Impossible d’enregistrer l’adresse publique.", error);
+        showToast("Impossible d’enregistrer l’adresse dans ce navigateur.");
+      }
+    }
+    function closeModal() { document.getElementById("overlay-root").innerHTML = ""; }
+    async function copyTableLink(id) {
+      const table = state.tables.find(item => item.id === id);
+      if (!table) return;
+      const link = tableUrl(table);
+      if (!link) {
+        showToast("Enregistrez l’URL publique du site avant de partager un QR code.");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast(`Lien de ${table.name} copié. Transformez-le en QR code pour l’imprimer.`);
+      } catch (error) {
+        console.error("Impossible de copier le lien de la table.", error);
+        showToast("Copie automatique indisponible. Le lien de la table est : " + link);
+      }
+    }
+    function printTable(id) {
+      const table = state.tables.find(item => item.id === id);
+      if (!table) return;
+      const link = tableUrl(table);
+      if (!link) {
+        showToast("Enregistrez l’URL publique du site avant d’imprimer un QR code.");
+        return;
+      }
+      const printWindow = window.open("", "_blank", "width=520,height=640");
+      if (!printWindow) {
+        showToast("Autorisez les fenêtres contextuelles pour imprimer la fiche.");
+        return;
+      }
+      const qrImage = "/api/qr?data=" + encodeURIComponent(link);
+      printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(table.name)} — Le Bon Goût</title><style>body{display:grid;min-height:90vh;place-items:center;margin:0;font:16px Arial,sans-serif;color:#29352a;text-align:center}.card{width:320px;padding:35px;border:1px solid #dfe4d8;border-radius:20px}.logo{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#496b45}.qr-code{display:block;width:170px;height:170px;margin:24px auto}.hint{color:#777;font-size:13px;line-height:1.6}.link{margin-top:20px;overflow-wrap:anywhere;font-size:10px}</style></head><body><main class="card"><div class="logo">✳ Le Bon Goût</div><h1>${escapeHtml(table.name)}</h1><img class="qr-code" src="${escapeHtml(qrImage)}" alt="QR code de ${escapeHtml(table.name)}" onerror="this.hidden=true;document.getElementById('qr-error').hidden=false"><p class="hint" id="qr-error" hidden>QR indisponible — vérifiez votre connexion internet.</p><p class="hint">Scannez pour découvrir notre menu<br>et commander à votre table.</p><p class="link">${escapeHtml(link)}</p></main><script>window.onload=()=>window.print()<\/script></body></html>`);
+      printWindow.document.close();
+    }
+    function openDishForm() {
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dish-form-title"><h2 id="dish-form-title">Ajouter un plat</h2><p>Il apparaîtra dans le menu client dès sa création.</p><form id="dish-form"><div class="field" style="text-align:left"><label for="dish-name-input">Nom du plat</label><input id="dish-name-input" maxlength="60" required placeholder="Ex. Poulet du chef"></div><div class="form-row"><div class="field" style="text-align:left"><label for="dish-price-input">Prix (FCFA)</label><input id="dish-price-input" type="number" min="1" step="1" required placeholder="3500"></div><div class="field" style="text-align:left"><label for="dish-category-input">Catégorie</label><select id="dish-category-input"><option>Nos plats</option><option>Entrées</option><option>Accompagnements</option><option>Boissons</option><option>Desserts</option></select></div></div><div class="field" style="text-align:left"><label for="dish-description-input">Description</label><input id="dish-description-input" maxlength="120" placeholder="Quelques mots sur le plat"></div><button class="button" style="width:100%" type="submit">Ajouter à la carte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
+      document.getElementById("dish-name-input").focus();
+    }
+    document.addEventListener("click", event => {
+      const target = event.target.closest("button");
+      if (!target) {
+        if (event.target.classList.contains("modal-backdrop")) closeModal();
+        return;
+      }
+      if (target.dataset.togglePassword) {
+        const input = document.getElementById(target.dataset.togglePassword);
+        if (input) {
+          const revealPassword = input.type === "password";
+          input.type = revealPassword ? "text" : "password";
+          target.textContent = revealPassword ? "Masquer" : "Afficher";
+          target.setAttribute("aria-label", `${revealPassword ? "Masquer" : "Afficher"} le mot de passe`);
+          target.setAttribute("aria-pressed", String(revealPassword));
+        }
+        return;
+      }
+      if (target.dataset.page) navigateTo(target.dataset.page);
+      if (target.dataset.category) {
+        selectedCategory = target.dataset.category;
+        renderMenu();
+      }
+      if (target.dataset.add) updateQuantity(target.dataset.add, 1);
+      if (target.dataset.quantity) updateQuantity(target.dataset.quantity, Number(target.dataset.change));
+      if (target.dataset.status) setOrderStatus(target.dataset.status, target.dataset.next);
+      if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
+      if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
+      if (target.dataset.printTable) printTable(target.dataset.printTable);
+      if (target.id === "submit-order") submitOrder();
+      if (target.id === "login-button") openLoginForm();
+      if (target.id === "create-staff-account") {
+        if (state.adminSetupAvailable) {
+          openAdminSetupForm();
+        } else {
+          staffCreationRequested = true;
+          document.getElementById("staff-access-notice").hidden = false;
+        }
+      }
+      if (target.id === "finish-staff-registration") openStaffRegistrationForm();
+      if (target.id === "back-to-login") openLoginForm();
+      if (target.dataset.refreshTracking) {
+        refreshTrackedOrders().then(() => showToast("Suivi actualisé.")).catch(() => showToast("Impossible d’actualiser le suivi. Vérifiez votre connexion."));
+      }
+      if (target.id === "view-tracking") {
+        closeModal();
+        document.getElementById("customer-tracking").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (target.id === "close-confirmation" || target.id === "cancel-dish") {
+        staffCreationRequested = false;
+        closeModal();
+      }
+      if (target.id === "add-dish-button") openDishForm();
+      if (target.id === "logout-button") logout();
+    });
+    document.addEventListener("submit", async event => {
+      if (event.target.id === "login-form") {
+        event.preventDefault();
+        await login(event.target);
+        return;
+      }
+      if (event.target.id === "initial-admin-form") {
+        event.preventDefault();
+        await createInitialAdmin(event.target);
+        return;
+      }
+      if (event.target.id === "staff-registration-form") {
+        event.preventDefault();
+        await verifyStaffInvitation(event.target);
+        return;
+      }
+      if (event.target.id === "staff-form") {
+        event.preventDefault();
+        await createStaffAccount(event.target);
+        return;
+      }
+      if (event.target.id === "public-url-form") {
+        event.preventDefault();
+        await savePublicUrl();
+        return;
+      }
+      if (event.target.id !== "dish-form") return;
+      event.preventDefault();
+      const name = document.getElementById("dish-name-input").value.trim();
+      const price = Number(document.getElementById("dish-price-input").value);
+      if (!name || !Number.isSafeInteger(price) || price <= 0) {
+        showToast("Saisissez un nom et un prix valide en FCFA.");
+        return;
+      }
+      try {
+        await apiRequest("/api/dishes", {
+          method: "POST",
+          body: JSON.stringify({
+            name,
+            price,
+            category: document.getElementById("dish-category-input").value,
+            description: document.getElementById("dish-description-input").value.trim()
+          })
+        });
+        await reloadBootstrap();
+        closeModal();
+        renderPage();
+        showToast(`${name} a été ajouté à la carte.`);
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeModal(); });
+    const initialTable = new URLSearchParams(window.location.search).get("table");
+    document.getElementById("current-date").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" }).format(new Date());
+    initializeApp();
+    setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        currentPage === "menu" &&
+        state.trackingTokens.length &&
+        (!state.trackedOrders.length || state.trackedOrders.some(order => order.status !== "servie"))
+      ) {
+        refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser automatiquement le suivi client.", error));
+      }
+    }, 10000);
+  </script>
+</body>
+</html>
