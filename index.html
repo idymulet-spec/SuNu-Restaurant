@@ -388,7 +388,7 @@
             <div class="panel"><div class="panel-heading"><div><h2>La carte</h2><p>Activez ou masquez un plat selon sa disponibilité.</p></div><button class="button small" id="add-dish-button">＋ Nouveau plat</button></div><div class="manage-list" id="manage-dishes"></div></div>
             <div class="panel"><div class="panel-heading"><div><h2>Tables 1 à 100</h2><p>Générez et imprimez le QR code de chaque table.</p></div></div><div id="manage-tables" style="margin-top:14px"></div></div>
           </div>
-          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Invitez les cuisiniers et les serveurs par courriel.</p></div></div><p class="staff-help">Saisissez leur adresse et choisissez leur rôle. Un code à usage unique sera envoyé à cette adresse ; le membre pourra alors créer son mot de passe et activer son compte. Le code expire après 10 minutes.</p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse courriel</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><button class="button" type="submit">Envoyer le code d’invitation</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
+          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Créez les identifiants des cuisiniers et des serveurs.</p></div></div><p class="staff-help">Choisissez une adresse, un rôle et un mot de passe de 5 à 128 caractères, puis transmettez les identifiants à l’employé par un canal privé.</p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse courriel</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><div class="field"><label for="staff-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="staff-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="staff-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" type="submit">＋ Créer le compte</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
         </section>
       </div>
     </main>
@@ -400,12 +400,14 @@
   <script nonce="__CSP_NONCE__">
     const publicUrlStorageKey = "le-bon-gout-public-url";
     const trackingStorageKey = "le-bon-gout-order-tracking";
-    let state = { dishes: [], tables: [], orders: [], staff: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false };
+    let state = { dishes: [], tables: [], orders: [], staff: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false, emailConfigured: false };
     let cart = {};
     let selectedCategory = "Tout";
     let currentPage = "client";
     let toastTimer;
     let staffCreationRequested = false;
+    let adminSetupCodeSent = false;
+    let adminSetupCodeEmail = "";
     const navigation = [
       { id: "client", label: "Accueil", icon: "⌂", roles: ["admin"] },
       { id: "menu", label: "Menu & commande", mobileLabel: "Commander", icon: "♨", roles: ["admin"] },
@@ -514,6 +516,7 @@
         state.csrfToken = session.csrfToken;
         state.user = session.user;
         state.adminSetupAvailable = session.adminSetupAvailable;
+        state.emailConfigured = session.emailConfigured;
         state.trackingTokens = loadTrackingTokens();
         const bootstrap = await apiRequest("/api/bootstrap");
         state.dishes = bootstrap.dishes;
@@ -797,20 +800,47 @@
     }
     function openLoginForm() {
       staffCreationRequested = false;
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous pour accéder aux outils du restaurant.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse courriel</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">${state.adminSetupAvailable ? "Créer mon compte administrateur" : "Créer un compte (administrateur)"}</button><p id="staff-access-notice" hidden>Connectez-vous avec le compte administrateur pour créer les accès de l’équipe.</p><button class="button secondary" style="width:100%;margin-top:9px" id="finish-staff-registration">J’ai reçu un code d’invitation</button><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous pour accéder aux outils du restaurant.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse courriel</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">${state.adminSetupAvailable ? "Créer mon compte administrateur" : "Créer un compte (administrateur)"}</button><p id="staff-access-notice" hidden>Connectez-vous avec le compte administrateur pour créer les accès de l’équipe.</p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
       document.getElementById("login-email").focus();
     }
-    function openStaffRegistrationForm() {
-      staffCreationRequested = false;
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="staff-registration-title"><h2 id="staff-registration-title">Activer mon compte équipe</h2><p>Saisissez l’adresse invitée et le code reçu par courriel, puis choisissez votre mot de passe.</p><form id="staff-registration-form"><div class="field" style="text-align:left"><label for="registration-email">Adresse courriel invitée</label><input id="registration-email" type="email" autocomplete="email" maxlength="254" required></div><div class="field" style="text-align:left"><label for="registration-code">Code reçu (6 chiffres)</label><input id="registration-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></div><div class="field" style="text-align:left"><label for="registration-password">Créer un mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="registration-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="registration-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="registration-confirm-password">Confirmer le mot de passe</label><div class="password-control"><input id="registration-confirm-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="registration-confirm-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Vérifier le code et activer</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
-      document.getElementById("registration-email").focus();
-    }
     function openAdminSetupForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-setup-title"><h2 id="admin-setup-title">Créer votre compte administrateur</h2><p>Créez le premier compte de gestion du restaurant. Saisissez le code de configuration fourni par la personne qui gère le serveur.</p><form id="initial-admin-form"><div class="field" style="text-align:left"><label for="initial-admin-email">Adresse courriel</label><input id="initial-admin-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="initial-admin-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="initial-admin-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-confirm-password">Confirmer le mot de passe</label><div class="password-control"><input id="initial-admin-confirm-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-confirm-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-setup-token">Code de configuration</label><input id="initial-admin-setup-token" type="password" autocomplete="off" minlength="32" maxlength="256" required></div><button class="button" style="width:100%" type="submit">Créer mon compte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
+      adminSetupCodeSent = false;
+      adminSetupCodeEmail = "";
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-setup-title"><h2 id="admin-setup-title">Créer votre compte administrateur</h2><p>Un code à usage unique sera envoyé à votre adresse courriel pour vérifier que vous en êtes le propriétaire.</p><form id="initial-admin-form"><div class="field" style="text-align:left"><label for="initial-admin-email">Adresse courriel</label><input id="initial-admin-email" type="email" autocomplete="username" maxlength="254" required></div><button class="button secondary" style="width:100%;margin:0 0 12px" id="send-admin-setup-code" type="button"${state.emailConfigured ? "" : " disabled"}>Envoyer le code par courriel</button><p id="admin-setup-mail-status" aria-live="polite">${state.emailConfigured ? "Le code expire après 10 minutes." : "L’envoi de courriels n’est pas encore configuré sur le serveur."}</p><div class="field" id="initial-admin-code-field" style="text-align:left" hidden><label for="initial-admin-code">Code reçu par courriel</label><input id="initial-admin-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" disabled></div><div class="field" style="text-align:left"><label for="initial-admin-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="initial-admin-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-confirm-password">Confirmer le mot de passe</label><div class="password-control"><input id="initial-admin-confirm-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-confirm-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit" disabled>Créer mon compte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
       document.getElementById("initial-admin-email").focus();
+    }
+    async function sendAdminSetupCode(button) {
+      const emailInput = document.getElementById("initial-admin-email");
+      if (!emailInput.reportValidity()) return;
+      button.disabled = true;
+      try {
+        await apiRequest("/api/setup/admin/send-code", {
+          method: "POST",
+          body: JSON.stringify({ email: emailInput.value.trim() })
+        });
+        adminSetupCodeSent = true;
+        adminSetupCodeEmail = emailInput.value.trim().toLowerCase();
+        const codeField = document.getElementById("initial-admin-code");
+        codeField.disabled = false;
+        codeField.required = true;
+        document.getElementById("initial-admin-code-field").hidden = false;
+        document.getElementById("admin-setup-mail-status").textContent = "Code envoyé. Vérifiez votre boîte de réception et vos courriers indésirables.";
+        document.querySelector('#initial-admin-form button[type="submit"]').disabled = false;
+        button.textContent = "Renvoyer le code";
+        codeField.focus();
+      } catch (error) {
+        showToast(error.message);
+      } finally {
+        button.disabled = false;
+      }
     }
     async function createInitialAdmin(form) {
       const submit = form.querySelector('button[type="submit"]');
+      const email = document.getElementById("initial-admin-email").value.trim().toLowerCase();
+      if (!adminSetupCodeSent || email !== adminSetupCodeEmail) {
+        showToast("Envoyez un code de vérification à cette adresse avant de créer le compte.");
+        return;
+      }
       const password = document.getElementById("initial-admin-password").value;
       if (password !== document.getElementById("initial-admin-confirm-password").value) {
         showToast("Les mots de passe ne correspondent pas.");
@@ -821,14 +851,16 @@
         const result = await apiRequest("/api/setup/admin", {
           method: "POST",
           body: JSON.stringify({
-            email: document.getElementById("initial-admin-email").value.trim(),
+            email,
             password,
-            setupToken: document.getElementById("initial-admin-setup-token").value
+            code: document.getElementById("initial-admin-code").value.trim()
           })
         });
         state.user = result.user;
         state.csrfToken = result.csrfToken;
         state.adminSetupAvailable = false;
+        adminSetupCodeSent = false;
+        adminSetupCodeEmail = "";
         currentPage = "dashboard";
         closeModal();
         renderPage();
@@ -886,6 +918,7 @@
         const session = await apiRequest("/api/session");
         state.csrfToken = session.csrfToken;
         state.adminSetupAvailable = session.adminSetupAvailable;
+        state.emailConfigured = session.emailConfigured;
         currentPage = "client";
         renderPage();
         showToast("Vous êtes déconnecté.");
@@ -910,51 +943,24 @@
     }
     async function createStaffAccount(form) {
       const emailInput = document.getElementById("staff-email");
+      const passwordInput = document.getElementById("staff-password");
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true;
       try {
-        const invitation = await apiRequest("/api/staff/invitations", {
+        const member = await apiRequest("/api/staff", {
           method: "POST",
           body: JSON.stringify({
             email: emailInput.value.trim(),
+            password: passwordInput.value,
             role: document.getElementById("staff-role").value
           })
         });
         form.reset();
         await loadStaffMembers();
-        showToast(`Code d’invitation envoyé à ${invitation.email}.`);
+        showToast(`Compte ${roleLabels[member.role].toLowerCase()} créé pour ${member.email}.`);
       } catch (error) {
         showToast(error.message);
       } finally {
-        submit.disabled = false;
-      }
-    }
-    async function verifyStaffInvitation(form) {
-      const submit = form.querySelector('button[type="submit"]');
-      const password = document.getElementById("registration-password").value;
-      if (password !== document.getElementById("registration-confirm-password").value) {
-        showToast("Les mots de passe ne correspondent pas.");
-        return;
-      }
-      submit.disabled = true;
-      try {
-        const result = await apiRequest("/api/staff/verify", {
-          method: "POST",
-          body: JSON.stringify({
-            email: document.getElementById("registration-email").value.trim(),
-            code: document.getElementById("registration-code").value.trim(),
-            password
-          })
-        });
-        state.user = result.user;
-        state.csrfToken = result.csrfToken;
-        currentPage = homePageForCurrentUser();
-        await refreshOrders();
-        closeModal();
-        renderPage();
-        showToast("Code confirmé : votre compte est activé.");
-      } catch (error) {
-        showToast(error.message);
         submit.disabled = false;
       }
     }
@@ -1056,7 +1062,7 @@
           document.getElementById("staff-access-notice").hidden = false;
         }
       }
-      if (target.id === "finish-staff-registration") openStaffRegistrationForm();
+      if (target.id === "send-admin-setup-code") sendAdminSetupCode(target);
       if (target.id === "back-to-login") openLoginForm();
       if (target.dataset.refreshTracking) {
         refreshTrackedOrders().then(() => showToast("Suivi actualisé.")).catch(() => showToast("Impossible d’actualiser le suivi. Vérifiez votre connexion."));
@@ -1081,11 +1087,6 @@
       if (event.target.id === "initial-admin-form") {
         event.preventDefault();
         await createInitialAdmin(event.target);
-        return;
-      }
-      if (event.target.id === "staff-registration-form") {
-        event.preventDefault();
-        await verifyStaffInvitation(event.target);
         return;
       }
       if (event.target.id === "staff-form") {
