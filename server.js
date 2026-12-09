@@ -370,6 +370,7 @@ app.post(
         html: `<p>Votre code de configuration administrateur est&nbsp;:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Il expire dans 10 minutes. Si vous n’avez pas demandé ce code, ignorez ce message.</p>`
       });
     } catch (error) {
+      console.error("Erreur SMTP:", error);
       console.error("Échec de l’envoi du code de configuration administrateur.", error.code || error.name || "SMTP_ERROR");
       return res.status(502).json({ error: "Le courriel n’a pas pu être envoyé. Vérifiez la configuration SMTP du serveur." });
     }
