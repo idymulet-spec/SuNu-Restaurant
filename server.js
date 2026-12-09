@@ -1,0 +1,667 @@
+import "dotenv/config";
+import express from "express";
+import Database from "better-sqlite3";
+import nodemailer from "nodemailer";
+import QRCode from "qrcode";
+import {
+  createHmac,
+  createHash,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  scrypt as scryptCallback,
+  timingSafeEqual
+} from "node:crypto";
+import { promisify } from "node:util";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const scrypt = promisify(scryptCallback);
+const app = express();
+const port = Number(process.env.PORT || 3000);
+const production = process.env.NODE_ENV === "production";
+const root = path.dirname(fileURLToPath(import.meta.url));
+const dataDirectory = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(root, "data");
+await mkdir(dataDirectory, { recursive: true });
+const database = new Database(path.join(dataDirectory, "restaurant.sqlite"));
+const sessions = new Map();
+const loginAttempts = new Map();
+const adminSetupAttempts = new Map();
+const adminSetupEmailAttempts = new Map();
+const adminSetupCodes = new Map();
+const adminSetupCodeSecret = randomBytes(32);
+const orderAttempts = new Map();
+const trackingAttempts = new Map();
+const qrAttempts = new Map();
+const smtpHost = (process.env.SMTP_HOST || "").trim();
+const smtpUser = (process.env.SMTP_USER || "").trim();
+const smtpPassword = process.env.SMTP_PASSWORD || "";
+const smtpFrom = (process.env.SMTP_FROM || smtpUser).trim();
+const smtpConfigurationPresent = Boolean(smtpUser || smtpPassword || (process.env.SMTP_FROM || "").trim());
+const smtpPort = Number(process.env.SMTP_PORT || 587);
+const smtpSecureValue = (process.env.SMTP_SECURE || "").toLowerCase();
+if (smtpConfigurationPresent && (!smtpHost || !smtpUser || !smtpPassword || !smtpFrom)) {
+  throw new Error("Configurez SMTP_HOST, SMTP_USER, SMTP_PASSWORD et éventuellement SMTP_FROM ensemble.");
+}
+if (smtpConfigurationPresent && (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
+  throw new Error("SMTP_PORT doit être un port valide.");
+}
+if (smtpSecureValue && !["true", "false"].includes(smtpSecureValue)) {
+  throw new Error("SMTP_SECURE doit être true ou false.");
+}
+const emailTransport = smtpConfigurationPresent
+  ? nodemailer.createTransport({
+    host: smtpHost,
+    port: smtpPort,
+    secure: smtpSecureValue ? smtpSecureValue === "true" : smtpPort === 465,
+    auth: { user: smtpUser, pass: smtpPassword }
+  })
+  : null;
+const cleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [token, session] of sessions) {
+    if (session.expiresAt <= now) sessions.delete(token);
+  }
+  for (const [email, setupCode] of adminSetupCodes) {
+    if (setupCode.expiresAt <= now) adminSetupCodes.delete(email);
+  }
+  for (const attempts of [loginAttempts, adminSetupAttempts, adminSetupEmailAttempts, orderAttempts, trackingAttempts, qrAttempts]) {
+    for (const [address, entry] of attempts) {
+      if (entry.resetAt <= now) attempts.delete(address);
+    }
+  }
+}, 15 * 60 * 1000);
+cleanupTimer.unref();
+const roleDefinitions = [
+  ["ADMIN_EMAIL", "ADMIN_PASSWORD", "admin"],
+  ["KITCHEN_EMAIL", "KITCHEN_PASSWORD", "kitchen"],
+  ["SERVICE_EMAIL", "SERVICE_PASSWORD", "service"]
+];
+const categories = new Set(["Nos plats", "Entrées", "Accompagnements", "Boissons", "Desserts"]);
+const validStatuses = new Set(["nouvelle", "preparation", "prete", "servie"]);
+const transitions = {
+  admin: { nouvelle: "preparation", preparation: "prete", prete: "servie" },
+  kitchen: { nouvelle: "preparation", preparation: "prete" },
+  service: { prete: "servie" }
+};
+
+const seedDishes = [
+  ["d1", "Poulet braisé du chef", "Nos plats", "Poulet mariné, braisé à la flamme, avec sa sauce maison.", 4500, "🍗", 1, 1],
+  ["d2", "Poisson façon capitaine", "Nos plats", "Poisson frais grillé, alloco doré et petite sauce relevée.", 5500, "🐟", 1, 0],
+  ["d3", "Attiéké poisson", "Nos plats", "Attiéké léger, poisson croustillant, oignons et tomate.", 4000, "🍛", 1, 1],
+  ["d4", "Riz sauce graine", "Nos plats", "Une recette généreuse, mijotée doucement comme à la maison.", 3500, "🍲", 1, 0],
+  ["d5", "Alloco gourmand", "Accompagnements", "Bananes plantain bien mûres, frites et fondantes.", 1500, "🍌", 1, 0],
+  ["d6", "Frites maison", "Accompagnements", "Pommes de terre dorées, préparées à la commande.", 1200, "🍟", 1, 0],
+  ["d7", "Jus de bissap", "Boissons", "Infusion d’hibiscus fraîche, douce et désaltérante.", 1000, "🥤", 1, 1],
+  ["d8", "Jus de gingembre", "Boissons", "Du gingembre frais, une pointe de citron, bien frais.", 1000, "🧃", 1, 0],
+  ["d9", "Salade fraîcheur", "Entrées", "Crudités croquantes, avocat et vinaigrette maison.", 1800, "🥗", 1, 0],
+  ["d10", "Pastels maison", "Entrées", "Petits chaussons dorés, garnis de poisson assaisonné.", 2000, "🥟", 1, 0]
+];
+
+database.pragma("journal_mode = WAL");
+database.pragma("foreign_keys = ON");
+database.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_salt TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'kitchen', 'service'))
+  );
+  CREATE TABLE IF NOT EXISTS dishes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price INTEGER NOT NULL CHECK (price > 0),
+    emoji TEXT NOT NULL,
+    available INTEGER NOT NULL CHECK (available IN (0, 1)),
+    popular INTEGER NOT NULL CHECK (popular IN (0, 1))
+  );
+  CREATE TABLE IF NOT EXISTS restaurant_tables (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    table_id TEXT NOT NULL REFERENCES restaurant_tables(id),
+    table_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('nouvelle', 'preparation', 'prete', 'servie')),
+    total INTEGER NOT NULL CHECK (total >= 0),
+    note TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS order_tracking_tokens (
+    order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE
+  );
+  CREATE TABLE IF NOT EXISTS order_items (
+    order_id TEXT NOT NULL REFERENCES orders(id),
+    dish_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    emoji TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 20),
+    unit_price INTEGER NOT NULL CHECK (unit_price > 0),
+    PRIMARY KEY (order_id, dish_id)
+  );
+  CREATE TABLE IF NOT EXISTS order_status_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id TEXT NOT NULL REFERENCES orders(id),
+    status TEXT NOT NULL,
+    changed_at INTEGER NOT NULL,
+    user_id TEXT,
+    role TEXT NOT NULL
+  );
+`);
+
+if (database.prepare("SELECT COUNT(*) AS count FROM dishes").get().count === 0) {
+  const insertDish = database.prepare("INSERT INTO dishes VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  const seed = database.transaction(() => {
+    for (const dish of seedDishes) insertDish.run(...dish);
+    database.prepare("INSERT OR IGNORE INTO metadata VALUES ('next_order', 1)").run();
+  });
+  seed();
+}
+
+const ensureRestaurantTables = database.transaction(() => {
+  const saveTable = database.prepare(`
+    INSERT INTO restaurant_tables (id, name) VALUES (?, ?)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name
+  `);
+  const updateOrderTableNames = database.prepare("UPDATE orders SET table_name = ? WHERE table_id = ?");
+  for (let number = 1; number <= 100; number += 1) {
+    const id = `T${String(number).padStart(2, "0")}`;
+    const name = `Table ${number}`;
+    saveTable.run(id, name);
+    updateOrderTableNames.run(name, id);
+  }
+});
+ensureRestaurantTables();
+
+async function configureUsers() {
+  const adminEmailConfigured = Boolean(process.env.ADMIN_EMAIL);
+  const adminPasswordConfigured = Boolean(process.env.ADMIN_PASSWORD);
+  if (adminEmailConfigured !== adminPasswordConfigured) {
+    throw new Error("Configurez ADMIN_EMAIL et ADMIN_PASSWORD ensemble.");
+  }
+  const configured = roleDefinitions.slice(1).filter(([emailKey, passwordKey]) => process.env[emailKey] || process.env[passwordKey]);
+  if (adminEmailConfigured) configured.unshift(roleDefinitions[0]);
+  const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
+  for (const [emailKey, passwordKey, role] of configured) {
+    const email = String(process.env[emailKey] || "").trim().toLowerCase();
+    const password = String(process.env[passwordKey] || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 5 || password.length > 128) {
+      throw new Error(`${emailKey} doit être une adresse valide et ${passwordKey} un mot de passe de 5 à 128 caractères.`);
+    }
+    const existing = database.prepare("SELECT role FROM users WHERE email = ?").get(email);
+    if (existing) {
+      if (existing.role !== role) {
+        throw new Error(`${emailKey} est déjà utilisé par un compte avec un autre rôle.`);
+      }
+      continue;
+    }
+    const salt = randomBytes(16);
+    const hash = await scrypt(password, salt, 64);
+    database.prepare(`
+      INSERT INTO users (id, email, password_salt, password_hash, role)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(randomUUID(), email, salt.toString("hex"), Buffer.from(hash).toString("hex"), role);
+  }
+}
+
+app.disable("x-powered-by");
+if (production) app.set("trust proxy", 1);
+app.use(express.json({ limit: "16kb", strict: true }));
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cache-Control": "no-store"
+  });
+  if (production) res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  next();
+});
+
+function sessionCookieOptions(clear = false) {
+  return {
+    httpOnly: true,
+    secure: production,
+    sameSite: "strict",
+    path: "/",
+    ...(clear ? {} : { maxAge: 8 * 60 * 60 * 1000 })
+  };
+}
+
+function getSession(req, res, create = false) {
+  const token = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
+  let session = token ? sessions.get(token) : null;
+  if (session && session.expiresAt <= Date.now()) {
+    sessions.delete(token);
+    session = null;
+  }
+  if (!session && create) {
+    const newToken = randomBytes(32).toString("base64url");
+    session = { csrf: randomBytes(32).toString("base64url"), expiresAt: Date.now() + 8 * 60 * 60 * 1000 };
+    sessions.set(newToken, session);
+    res.cookie("bg_session", newToken, sessionCookieOptions());
+  }
+  if (session?.userId) {
+    session.user = database.prepare("SELECT id, email, role FROM users WHERE id = ?").get(session.userId);
+  }
+  return session;
+}
+
+function requireCsrf(req, res, next) {
+  const origin = req.get("origin");
+  const expectedOrigin = process.env.APP_ORIGIN || `${req.protocol}://${req.get("host")}`;
+  if (!origin || origin !== expectedOrigin) return res.status(403).json({ error: "Origine de requête refusée." });
+  const session = getSession(req, res);
+  if (!session || !req.get("x-csrf-token") || req.get("x-csrf-token") !== session.csrf) {
+    return res.status(403).json({ error: "Jeton de sécurité absent ou invalide. Rechargez la page." });
+  }
+  req.session = session;
+  next();
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    const session = getSession(req, res);
+    if (!session?.user || (session.user.role !== "admin" && !roles.includes(session.user.role))) {
+      return res.status(401).json({ error: "Connexion ou rôle autorisé requis." });
+    }
+    req.session = session;
+    next();
+  };
+}
+
+function createAuthenticatedSession(req, res, user) {
+  const previousToken = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
+  if (previousToken) sessions.delete(previousToken);
+  const csrfToken = randomBytes(32).toString("base64url");
+  const token = randomBytes(32).toString("base64url");
+  sessions.set(token, {
+    userId: user.id,
+    csrf: csrfToken,
+    expiresAt: Date.now() + 8 * 60 * 60 * 1000
+  });
+  res.cookie("bg_session", token, sessionCookieOptions());
+  return csrfToken;
+}
+
+function rateLimit(store, limit, windowMs, getKey = req => req.socket.remoteAddress || "unknown") {
+  return (req, res, next) => {
+    const key = getKey(req);
+    const now = Date.now();
+    const current = store.get(key);
+    if (!current || current.resetAt <= now) {
+      store.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    current.count += 1;
+    if (current.count > limit) return res.status(429).json({ error: "Trop de tentatives. Réessayez plus tard." });
+    next();
+  };
+}
+
+function publicDish(row) {
+  return { ...row, available: Boolean(row.available), popular: Boolean(row.popular) };
+}
+
+function requireText(value, maxLength) {
+  return typeof value === "string" && value.trim().length > 0 && value.trim().length <= maxLength;
+}
+
+function orderWithItems(order) {
+  return {
+    id: order.id,
+    number: order.number,
+    tableId: order.table_id,
+    tableName: order.table_name,
+    createdAt: order.created_at,
+    status: order.status,
+    total: order.total,
+    note: order.note,
+    items: database.prepare("SELECT dish_id AS id, name, emoji, quantity, unit_price AS price FROM order_items WHERE order_id = ?").all(order.id)
+  };
+}
+
+app.get("/api/session", (req, res) => {
+  const session = getSession(req, res, true);
+  const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
+  res.json({
+    csrfToken: session.csrf,
+    user: session.user ? { email: session.user.email, role: session.user.role } : null,
+    adminSetupAvailable: !adminExists,
+    emailConfigured: Boolean(emailTransport)
+  });
+});
+
+app.post(
+  "/api/setup/admin/send-code",
+  requireCsrf,
+  rateLimit(adminSetupAttempts, 5, 15 * 60 * 1000),
+  rateLimit(adminSetupEmailAttempts, 3, 60 * 60 * 1000, req => {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    return email || "invalid";
+  }),
+  async (req, res) => {
+    const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
+    if (adminExists) return res.status(409).json({ error: "Le compte administrateur initial a déjà été créé." });
+    if (!emailTransport) {
+      return res.status(503).json({ error: "L’envoi de courriels n’est pas configuré sur le serveur." });
+    }
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: "Saisissez une adresse courriel valide." });
+    }
+    const code = String(randomInt(100000, 1000000));
+    const codeHash = createHmac("sha256", adminSetupCodeSecret).update(`${email}:${code}`).digest();
+    try {
+      await emailTransport.sendMail({
+        from: smtpFrom,
+        to: email,
+        subject: "Votre code de configuration — Le Bon Goût",
+        text: `Votre code de configuration administrateur est ${code}. Il expire dans 10 minutes. Si vous n’avez pas demandé ce code, ignorez ce message.`,
+        html: `<p>Votre code de configuration administrateur est&nbsp;:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Il expire dans 10 minutes. Si vous n’avez pas demandé ce code, ignorez ce message.</p>`
+      });
+    } catch (error) {
+      console.error("Échec de l’envoi du code de configuration administrateur.", error.code || error.name || "SMTP_ERROR");
+      return res.status(502).json({ error: "Le courriel n’a pas pu être envoyé. Vérifiez la configuration SMTP du serveur." });
+    }
+    adminSetupCodes.set(email, { hash: codeHash, expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 });
+    res.status(202).json({ message: "Un code de vérification vient d’être envoyé à cette adresse." });
+  }
+);
+
+app.post("/api/setup/admin", requireCsrf, rateLimit(adminSetupAttempts, 5, 15 * 60 * 1000), async (req, res, next) => {
+  try {
+    if (database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) {
+      return res.status(409).json({ error: "Le compte administrateur initial a déjà été créé." });
+    }
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const code = typeof req.body.code === "string" ? req.body.code : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: "Saisissez une adresse courriel valide." });
+    }
+    if (password.length < 5 || password.length > 128) {
+      return res.status(400).json({ error: "Le mot de passe doit contenir entre 5 et 128 caractères." });
+    }
+    const setupCode = adminSetupCodes.get(email);
+    if (!setupCode || setupCode.expiresAt <= Date.now() || !/^\d{6}$/.test(code)) {
+      if (setupCode?.expiresAt <= Date.now()) adminSetupCodes.delete(email);
+      return res.status(400).json({ error: "Code invalide ou expiré. Demandez un nouveau code par courriel." });
+    }
+    const suppliedCodeHash = createHmac("sha256", adminSetupCodeSecret).update(`${email}:${code}`).digest();
+    setupCode.attempts += 1;
+    if (!timingSafeEqual(suppliedCodeHash, setupCode.hash)) {
+      if (setupCode.attempts >= 5) adminSetupCodes.delete(email);
+      return res.status(400).json({ error: "Code invalide ou expiré. Demandez un nouveau code par courriel." });
+    }
+    const salt = randomBytes(16);
+    const hash = Buffer.from(await scrypt(password, salt, 64));
+    const user = { id: randomUUID(), email, role: "admin" };
+    const createAdmin = database.transaction(() => {
+      if (database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) return false;
+      database.prepare(`
+        INSERT INTO users (id, email, password_salt, password_hash, role)
+        VALUES (?, ?, ?, ?, 'admin')
+      `).run(user.id, user.email, salt.toString("hex"), hash.toString("hex"));
+      return true;
+    }).immediate();
+    if (!createAdmin) {
+      return res.status(409).json({ error: "Le compte administrateur initial a déjà été créé." });
+    }
+    adminSetupCodes.delete(email);
+    const csrfToken = createAuthenticatedSession(req, res, user);
+    res.status(201).json({ csrfToken, user: { email: user.email, role: user.role } });
+  } catch (error) {
+    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return res.status(409).json({ error: "Un compte utilise déjà cette adresse courriel." });
+    }
+    next(error);
+  }
+});
+
+app.get("/api/bootstrap", (req, res) => {
+  const dishes = database.prepare("SELECT id, name, category, description, price, emoji, available, popular FROM dishes ORDER BY rowid").all().map(publicDish);
+  const tables = database.prepare(`
+    SELECT id, name FROM restaurant_tables
+    WHERE (id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100'
+    ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
+  `).all();
+  res.json({ dishes, tables });
+});
+
+app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000), async (req, res, next) => {
+  try {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const user = database.prepare("SELECT id, email, password_salt, password_hash, role FROM users WHERE email = ?").get(email);
+    const salt = user ? Buffer.from(user.password_salt, "hex") : Buffer.alloc(16);
+    const expected = user ? Buffer.from(user.password_hash, "hex") : Buffer.alloc(64);
+    const candidate = Buffer.from(await scrypt(password, salt, 64));
+    if (!user || candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
+      return res.status(401).json({ error: "Adresse courriel ou mot de passe incorrect." });
+    }
+    const csrfToken = createAuthenticatedSession(req, res, user);
+    res.json({ csrfToken, user: { email: user.email, role: user.role } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/logout", requireCsrf, (req, res) => {
+  const token = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
+  if (token) sessions.delete(token);
+  res.clearCookie("bg_session", sessionCookieOptions(true));
+  res.status(204).end();
+});
+
+app.get("/api/orders", requireRole("admin", "kitchen", "service"), (req, res) => {
+  const query = req.session.user.role === "admin"
+    ? database.prepare("SELECT * FROM orders ORDER BY created_at DESC")
+    : database.prepare("SELECT * FROM orders WHERE status IN ('nouvelle', 'preparation', 'prete') ORDER BY created_at ASC");
+  res.json(query.all().map(orderWithItems));
+});
+
+app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 30, 60 * 1000), (req, res) => {
+  const { tableId, items, note = "" } = req.body;
+  if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
+    return res.status(400).json({ error: "Données de commande invalides." });
+  }
+  if (!/^T(?:0[1-9]|[1-9]\d|100)$/.test(tableId)) return res.status(400).json({ error: "Choisissez une table numérotée de 1 à 100." });
+  const table = database.prepare("SELECT id, name FROM restaurant_tables WHERE id = ?").get(tableId);
+  if (!table) return res.status(400).json({ error: "Table inconnue." });
+  const quantities = new Map();
+  for (const item of items) {
+    if (!item || !requireText(item.dishId, 80) || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
+      return res.status(400).json({ error: "Article ou quantité invalide." });
+    }
+    quantities.set(item.dishId, (quantities.get(item.dishId) || 0) + item.quantity);
+  }
+  if ([...quantities.values()].some(quantity => quantity > 20)) return res.status(400).json({ error: "Quantité maximale dépassée." });
+  const selectedDishes = [...quantities].map(([id, quantity]) => {
+    const dish = database.prepare("SELECT id, name, emoji, price FROM dishes WHERE id = ? AND available = 1").get(id);
+    return dish ? { ...dish, quantity } : null;
+  });
+  if (selectedDishes.some(dish => !dish)) return res.status(400).json({ error: "Un plat est indisponible. Actualisez le menu." });
+  const total = selectedDishes.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  if (!Number.isSafeInteger(total)) return res.status(400).json({ error: "Montant de commande invalide." });
+  const orderId = randomUUID();
+  const trackingToken = randomBytes(32).toString("hex");
+  const trackingTokenHash = createHash("sha256").update(trackingToken).digest("hex");
+  const createdAt = Date.now();
+  const transaction = database.transaction(() => {
+    const nextOrder = database.prepare("SELECT value FROM metadata WHERE key = 'next_order'").get().value;
+    const number = String(nextOrder).padStart(3, "0");
+    database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
+    database.prepare("INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note) VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?)").run(orderId, number, table.id, table.name, createdAt, total, note.trim());
+    const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const item of selectedDishes) insertItem.run(orderId, item.id, item.name, item.emoji, item.quantity, item.price);
+    database.prepare("INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES (?, ?)").run(orderId, trackingTokenHash);
+    database.prepare("INSERT INTO order_status_history (order_id, status, changed_at, role) VALUES (?, 'nouvelle', ?, 'client')").run(orderId, createdAt);
+    return number;
+  });
+  const number = transaction();
+  res.status(201).json({ id: orderId, number, tableName: table.name, total, createdAt, trackingToken });
+});
+
+app.get("/api/customer/orders/:token", rateLimit(trackingAttempts, 600, 60 * 1000), (req, res) => {
+  if (!/^[a-f0-9]{64}$/.test(req.params.token)) return res.status(404).json({ error: "Suivi de commande introuvable." });
+  const tokenHash = createHash("sha256").update(req.params.token).digest("hex");
+  const order = database.prepare(`
+    SELECT o.id, o.number, o.table_name, o.created_at, o.status,
+      COALESCE((SELECT MAX(changed_at) FROM order_status_history WHERE order_id = o.id), o.created_at) AS updated_at
+    FROM order_tracking_tokens t
+    JOIN orders o ON o.id = t.order_id
+    WHERE t.token_hash = ?
+  `).get(tokenHash);
+  if (!order) return res.status(404).json({ error: "Suivi de commande introuvable." });
+  const items = database.prepare("SELECT name, quantity FROM order_items WHERE order_id = ?").all(order.id);
+  res.json({
+    number: order.number,
+    tableName: order.table_name,
+    createdAt: order.created_at,
+    updatedAt: order.updated_at,
+    status: order.status,
+    items
+  });
+});
+
+app.post("/api/orders/:id/status", requireCsrf, requireRole("admin", "kitchen", "service"), (req, res) => {
+  const { status } = req.body;
+  if (!validStatuses.has(status)) return res.status(400).json({ error: "Statut de commande invalide." });
+  const order = database.prepare("SELECT id, status FROM orders WHERE id = ?").get(req.params.id);
+  if (!order) return res.status(404).json({ error: "Commande introuvable." });
+  if (transitions[req.session.user.role][order.status] !== status) return res.status(403).json({ error: "Ce rôle n’est pas autorisé à appliquer ce changement de statut." });
+  const changedAt = Date.now();
+  const transaction = database.transaction(() => {
+    database.prepare("UPDATE orders SET status = ? WHERE id = ?").run(status, order.id);
+    database.prepare("INSERT INTO order_status_history (order_id, status, changed_at, user_id, role) VALUES (?, ?, ?, ?, ?)").run(order.id, status, changedAt, req.session.user.id, req.session.user.role);
+  });
+  transaction();
+  res.json({ id: order.id, status, changedAt });
+});
+
+app.get("/api/staff", requireRole("admin"), (_req, res) => {
+  const staff = database.prepare(`
+    SELECT id, email, role FROM users
+    WHERE role IN ('kitchen', 'service')
+    ORDER BY role, email
+  `).all();
+  res.json(staff);
+});
+
+app.post("/api/staff", requireCsrf, requireRole("admin"), async (req, res, next) => {
+  try {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const role = req.body.role;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: "Saisissez une adresse courriel valide." });
+    }
+    if (!["kitchen", "service"].includes(role)) {
+      return res.status(400).json({ error: "Choisissez le rôle cuisine ou service." });
+    }
+    if (password.length < 5 || password.length > 128) {
+      return res.status(400).json({ error: "Le mot de passe doit contenir entre 5 et 128 caractères." });
+    }
+    if (database.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
+      return res.status(409).json({ error: "Un compte utilise déjà cette adresse courriel." });
+    }
+    const salt = randomBytes(16);
+    const hash = Buffer.from(await scrypt(password, salt, 64));
+    const user = { id: randomUUID(), email, role };
+    database.prepare(`
+      INSERT INTO users (id, email, password_salt, password_hash, role)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(user.id, user.email, salt.toString("hex"), hash.toString("hex"), user.role);
+    res.status(201).json(user);
+  } catch (error) {
+    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return res.status(409).json({ error: "Un compte utilise déjà cette adresse courriel." });
+    }
+    next(error);
+  }
+});
+
+app.post("/api/dishes", requireCsrf, requireRole("admin"), (req, res) => {
+  const { name, category, description = "", price } = req.body;
+  if (!requireText(name, 60) || !categories.has(category) || typeof description !== "string" || description.length > 120 || !Number.isSafeInteger(price) || price < 1 || price > 5000000) {
+    return res.status(400).json({ error: "Informations du plat invalides." });
+  }
+  const dish = { id: `dish-${randomUUID()}`, name: name.trim(), category, description: description.trim() || "Préparé avec soin par notre équipe.", price, emoji: "🍽️", available: true, popular: false };
+  database.prepare("INSERT INTO dishes VALUES (?, ?, ?, ?, ?, ?, 1, 0)").run(dish.id, dish.name, dish.category, dish.description, dish.price, dish.emoji);
+  res.status(201).json(dish);
+});
+
+app.patch("/api/dishes/:id", requireCsrf, requireRole("admin"), (req, res) => {
+  if (typeof req.body.available !== "boolean") return res.status(400).json({ error: "Disponibilité invalide." });
+  const result = database.prepare("UPDATE dishes SET available = ? WHERE id = ?").run(Number(req.body.available), req.params.id);
+  if (!result.changes) return res.status(404).json({ error: "Plat introuvable." });
+  res.json({ id: req.params.id, available: req.body.available });
+});
+
+app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+
+app.get("/api/qr", rateLimit(qrAttempts, 60, 60 * 1000), async (req, res, next) => {
+  try {
+    if (typeof req.query.data !== "string" || req.query.data.length > 2048) {
+      return res.status(400).json({ error: "Adresse QR invalide." });
+    }
+    let url;
+    try {
+      url = new URL(req.query.data);
+    } catch (error) {
+      return res.status(400).json({ error: "Adresse QR invalide." });
+    }
+    if (url.protocol !== "https:" || url.username || url.password) {
+      return res.status(400).json({ error: "L’adresse QR doit utiliser HTTPS." });
+    }
+    const image = await QRCode.toBuffer(url.toString(), { type: "png", width: 240, margin: 1 });
+    res.type("png").send(image);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/", async (_req, res, next) => {
+  try {
+    const nonce = randomBytes(18).toString("base64");
+    const html = await readFile(path.join(root, "index.html"), "utf8");
+    res.set("Content-Security-Policy", [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${nonce}'`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:",
+      "connect-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+      "form-action 'self'"
+    ].join("; "));
+    res.type("html").send(html.replaceAll("__CSP_NONCE__", nonce));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.use((_req, res) => res.status(404).json({ error: "Ressource introuvable." }));
+app.use((error, _req, res, _next) => {
+  console.error("Erreur serveur :", error);
+  if (res.headersSent) return;
+  res.status(500).json({ error: "Erreur interne. Réessayez plus tard." });
+});
+
+configureUsers().then(() => {
+  app.listen(port, "0.0.0.0", () => console.log(`Le Bon Goût écoute sur le port ${port}.`));
+}).catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
