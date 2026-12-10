@@ -63,6 +63,7 @@
     .open-dot { width: 7px; height: 7px; background: #e8802b; border-radius: 50%; box-shadow: 0 0 0 3px #ffe0bd; }
     .date-label { color: rgba(255,255,255,.84); font-size: 11px; }
     .content { width: min(1380px, 100%); padding: 34px 38px 55px; margin: 0 auto; }
+    .service-status { margin: 0 0 18px; padding: 12px 15px; color: #85430f; background: #fff3e3; border: 1px solid #f0d0a8; border-radius: 10px; font-size: 11px; line-height: 1.6; }
     .page { display: none; }
     .page.active { display: block; animation: appear .42s cubic-bezier(.22,1,.36,1) both; }
     @keyframes appear { from { opacity: .5; transform: translateY(7px); } to { opacity: 1; transform: none; } }
@@ -334,6 +335,7 @@
         <div class="topbar-right"><div class="open-label"><span class="open-dot"></span> Restaurant ouvert</div><div class="date-label" id="current-date"></div><button class="button secondary small" id="login-button" aria-label="Connexion de l’équipe">Connexion équipe</button><button class="button secondary small" id="logout-button" hidden>Déconnexion</button></div>
       </header>
       <div class="content">
+        <div class="service-status" id="service-status" role="status" hidden></div>
         <section class="page active" id="page-client">
           <div class="client-banner">
             <div class="banner-copy"><div class="banner-kicker">Bienvenue chez Le Bon Goût</div><div class="banner-title">Nous sommes ravis<br>de vous accueillir.</div><p class="banner-description">Installez-vous confortablement et découvrez une cuisine généreuse, préparée avec soin. Votre table est prête, il ne vous reste qu’à choisir.</p><button class="button secondary banner-cta" data-page="menu">Entrer dans le menu et commander ↓</button></div>
@@ -400,7 +402,7 @@
   <script nonce="__CSP_NONCE__">
     const publicUrlStorageKey = "le-bon-gout-public-url";
     const trackingStorageKey = "le-bon-gout-order-tracking";
-    let state = { dishes: [], tables: [], orders: [], staff: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false, emailConfigured: false };
+    let state = { dishes: [], tables: [], orders: [], staff: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false, emailConfigured: false, orderingAvailable: false };
     let cart = {};
     let selectedCategory = "Tout";
     let currentPage = "client";
@@ -408,6 +410,22 @@
     let staffCreationRequested = false;
     let adminSetupCodeSent = false;
     let adminSetupCodeEmail = "";
+    const fallbackDishes = [
+      { id: "d1", name: "Poulet braisé du chef", category: "Nos plats", description: "Poulet mariné, braisé à la flamme, avec sa sauce maison.", price: 4500, emoji: "🍗", available: true, popular: true },
+      { id: "d2", name: "Poisson façon capitaine", category: "Nos plats", description: "Poisson frais grillé, alloco doré et petite sauce relevée.", price: 5500, emoji: "🐟", available: true, popular: false },
+      { id: "d3", name: "Attiéké poisson", category: "Nos plats", description: "Attiéké léger, poisson croustillant, oignons et tomate.", price: 4000, emoji: "🍛", available: true, popular: true },
+      { id: "d4", name: "Riz sauce graine", category: "Nos plats", description: "Une recette généreuse, mijotée doucement comme à la maison.", price: 3500, emoji: "🍲", available: true, popular: false },
+      { id: "d5", name: "Alloco gourmand", category: "Accompagnements", description: "Bananes plantain bien mûres, frites et fondantes.", price: 1500, emoji: "🍌", available: true, popular: false },
+      { id: "d6", name: "Frites maison", category: "Accompagnements", description: "Pommes de terre dorées, préparées à la commande.", price: 1200, emoji: "🍟", available: true, popular: false },
+      { id: "d7", name: "Jus de bissap", category: "Boissons", description: "Infusion d’hibiscus fraîche, douce et désaltérante.", price: 1000, emoji: "🥤", available: true, popular: true },
+      { id: "d8", name: "Jus de gingembre", category: "Boissons", description: "Du gingembre frais, une pointe de citron, bien frais.", price: 1000, emoji: "🧃", available: true, popular: false },
+      { id: "d9", name: "Salade fraîcheur", category: "Entrées", description: "Crudités croquantes, avocat et vinaigrette maison.", price: 1800, emoji: "🥗", available: true, popular: false },
+      { id: "d10", name: "Pastels maison", category: "Entrées", description: "Petits chaussons dorés, garnis de poisson assaisonné.", price: 2000, emoji: "🥟", available: true, popular: false }
+    ];
+    const fallbackTables = Array.from({ length: 100 }, (_, index) => {
+      const number = index + 1;
+      return { id: `T${String(number).padStart(2, "0")}`, name: `Table ${number}` };
+    });
     const navigation = [
       { id: "client", label: "Accueil", icon: "⌂", roles: ["admin"] },
       { id: "menu", label: "Menu & commande", mobileLabel: "Commander", icon: "♨", roles: ["admin"] },
@@ -436,6 +454,11 @@
         try {
           payload = JSON.parse(text);
         } catch (error) {
+          if (!response.ok) {
+            const unavailable = new Error("Le serveur de commande n’est pas connecté.");
+            unavailable.status = response.status;
+            throw unavailable;
+          }
           throw new Error("Réponse serveur illisible. Réessayez plus tard.");
         }
       }
@@ -521,6 +544,7 @@
         const bootstrap = await apiRequest("/api/bootstrap");
         state.dishes = bootstrap.dishes;
         state.tables = bootstrap.tables;
+        state.orderingAvailable = true;
         currentPage = initialTable ? "client" : homePageForCurrentUser();
         try {
           const savedUrl = localStorage.getItem(publicUrlStorageKey);
@@ -535,9 +559,15 @@
           refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
         }
       } catch (error) {
-        console.error("Impossible d’initialiser l’application sécurisée.", error);
-        showToast(error.message || "Serveur indisponible. Démarrez l’application avec npm start.");
-        document.getElementById("submit-order").disabled = true;
+        console.warn("Le serveur de commande n’est pas disponible ; affichage de la carte de secours.", error);
+        state.dishes = fallbackDishes;
+        state.tables = fallbackTables;
+        state.orderingAvailable = false;
+        currentPage = initialTable ? "client" : homePageForCurrentUser();
+        const status = document.getElementById("service-status");
+        status.textContent = "Le serveur de commande est indisponible. Vous pouvez consulter la carte, mais les commandes ne peuvent pas être envoyées pour le moment.";
+        status.hidden = false;
+        renderPage();
       }
     }
     function canAccessPage(page) {
@@ -646,7 +676,7 @@
         <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
         <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !</div>';
       document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
-      document.getElementById("submit-order").disabled = !lines.length || !state.tables.length;
+      document.getElementById("submit-order").disabled = !lines.length || !state.tables.length || !state.orderingAvailable;
     }
     function renderKitchen() {
       const columns = [
@@ -754,6 +784,10 @@
       if (amount > 0) showToast(`${dish.name} ajouté au panier.`);
     }
     async function submitOrder() {
+      if (!state.orderingAvailable) {
+        showToast("Le serveur de commande est indisponible. Votre commande n’a pas été envoyée.");
+        return;
+      }
       const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
       if (!lines.length) return;
       if (!state.tables.some(table => table.id === document.getElementById("table-select").value)) {
