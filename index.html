@@ -63,6 +63,7 @@
     .open-dot { width: 7px; height: 7px; background: #e8802b; border-radius: 50%; box-shadow: 0 0 0 3px #ffe0bd; }
     .date-label { color: rgba(255,255,255,.84); font-size: 11px; }
     .content { width: min(1380px, 100%); padding: 34px 38px 55px; margin: 0 auto; }
+    .service-status { margin: 0 0 18px; padding: 12px 15px; color: #85430f; background: #fff3e3; border: 1px solid #f0d0a8; border-radius: 10px; font-size: 11px; line-height: 1.6; }
     .page { display: none; }
     .page.active { display: block; animation: appear .42s cubic-bezier(.22,1,.36,1) both; }
     @keyframes appear { from { opacity: .5; transform: translateY(7px); } to { opacity: 1; transform: none; } }
@@ -218,8 +219,11 @@
     .manage-emoji { display: grid; width: 42px; height: 42px; place-items: center; background: #fff1e2; border-radius: 9px; font-size: 21px; }
     .manage-name { font-size: 11px; font-weight: 750; }
     .manage-meta { margin-top: 4px; color: var(--muted); font-size: 9px; }
-    .staff-list { display: grid; gap: 9px; margin-top: 18px; }
+    .staff-list, .pending-signup-list { display: grid; gap: 9px; margin-top: 18px; }
     .staff-row { display: flex; gap: 10px; align-items: center; padding: 11px; background: #fffaf5; border: 1px solid var(--line); border-radius: 9px; }
+    .pending-signup-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, auto) auto auto; gap: 10px; align-items: center; padding: 11px; background: #fffaf5; border: 1px solid var(--line); border-radius: 9px; }
+    .pending-signup-date { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    @media (max-width: 600px) { .pending-signup-row { grid-template-columns: 1fr 1fr; } }
     .staff-avatar { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; color: var(--green-dark); background: var(--green-pale); border-radius: 50%; font-size: 11px; font-weight: 750; }
     .staff-email { min-width: 0; overflow-wrap: anywhere; font-size: 11px; font-weight: 700; }
     .staff-role { margin-left: auto; color: var(--muted); font-size: 10px; }
@@ -334,6 +338,7 @@
         <div class="topbar-right"><div class="open-label"><span class="open-dot"></span> Restaurant ouvert</div><div class="date-label" id="current-date"></div><button class="button secondary small" id="login-button" aria-label="Connexion de l’équipe">Connexion équipe</button><button class="button secondary small" id="logout-button" hidden>Déconnexion</button></div>
       </header>
       <div class="content">
+        <div class="service-status" id="service-status" role="status" hidden></div>
         <section class="page active" id="page-client">
           <div class="client-banner">
             <div class="banner-copy"><div class="banner-kicker">Bienvenue chez Le Bon Goût</div><div class="banner-title">Nous sommes ravis<br>de vous accueillir.</div><p class="banner-description">Installez-vous confortablement et découvrez une cuisine généreuse, préparée avec soin. Votre table est prête, il ne vous reste qu’à choisir.</p><button class="button secondary banner-cta" data-page="menu">Entrer dans le menu et commander ↓</button></div>
@@ -388,7 +393,8 @@
             <div class="panel"><div class="panel-heading"><div><h2>La carte</h2><p>Activez ou masquez un plat selon sa disponibilité.</p></div><button class="button small" id="add-dish-button">＋ Nouveau plat</button></div><div class="manage-list" id="manage-dishes"></div></div>
             <div class="panel"><div class="panel-heading"><div><h2>Tables 1 à 100</h2><p>Générez et imprimez le QR code de chaque table.</p></div></div><div id="manage-tables" style="margin-top:14px"></div></div>
           </div>
-          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Créez les identifiants des cuisiniers et des serveurs.</p></div></div><p class="staff-help">Choisissez une adresse, un rôle et un mot de passe de 5 à 128 caractères, puis transmettez les identifiants à l’employé par un canal privé.</p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse courriel</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><div class="field"><label for="staff-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="staff-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="staff-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" type="submit">＋ Créer le compte</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
+          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Inscriptions en attente</h2><p>Validez chaque demande et choisissez son rôle avant d’autoriser la connexion.</p></div></div><div class="pending-signup-list" id="pending-signup-list" aria-live="polite"></div></div>
+          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Créez les identifiants des cuisiniers et des serveurs.</p></div></div><p class="staff-help">Vous pouvez créer directement un compte ou valider une inscription en attente. Seuls les comptes activés par l’administrateur peuvent se connecter à l’espace équipe.</p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse e-mail</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><div class="field"><label for="staff-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="staff-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="staff-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" type="submit">＋ Créer le compte</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
         </section>
       </div>
     </main>
@@ -400,14 +406,29 @@
   <script nonce="__CSP_NONCE__">
     const publicUrlStorageKey = "le-bon-gout-public-url";
     const trackingStorageKey = "le-bon-gout-order-tracking";
-    let state = { dishes: [], tables: [], orders: [], staff: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false, emailConfigured: false };
+    let state = { dishes: [], tables: [], orders: [], staff: [], pendingStaffSignups: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false, emailConfigured: false, orderingAvailable: false };
     let cart = {};
     let selectedCategory = "Tout";
     let currentPage = "client";
     let toastTimer;
-    let staffCreationRequested = false;
     let adminSetupCodeSent = false;
     let adminSetupCodeEmail = "";
+    const fallbackDishes = [
+      { id: "d1", name: "Poulet braisé du chef", category: "Nos plats", description: "Poulet mariné, braisé à la flamme, avec sa sauce maison.", price: 4500, emoji: "🍗", available: true, popular: true },
+      { id: "d2", name: "Poisson façon capitaine", category: "Nos plats", description: "Poisson frais grillé, alloco doré et petite sauce relevée.", price: 5500, emoji: "🐟", available: true, popular: false },
+      { id: "d3", name: "Attiéké poisson", category: "Nos plats", description: "Attiéké léger, poisson croustillant, oignons et tomate.", price: 4000, emoji: "🍛", available: true, popular: true },
+      { id: "d4", name: "Riz sauce graine", category: "Nos plats", description: "Une recette généreuse, mijotée doucement comme à la maison.", price: 3500, emoji: "🍲", available: true, popular: false },
+      { id: "d5", name: "Alloco gourmand", category: "Accompagnements", description: "Bananes plantain bien mûres, frites et fondantes.", price: 1500, emoji: "🍌", available: true, popular: false },
+      { id: "d6", name: "Frites maison", category: "Accompagnements", description: "Pommes de terre dorées, préparées à la commande.", price: 1200, emoji: "🍟", available: true, popular: false },
+      { id: "d7", name: "Jus de bissap", category: "Boissons", description: "Infusion d’hibiscus fraîche, douce et désaltérante.", price: 1000, emoji: "🥤", available: true, popular: true },
+      { id: "d8", name: "Jus de gingembre", category: "Boissons", description: "Du gingembre frais, une pointe de citron, bien frais.", price: 1000, emoji: "🧃", available: true, popular: false },
+      { id: "d9", name: "Salade fraîcheur", category: "Entrées", description: "Crudités croquantes, avocat et vinaigrette maison.", price: 1800, emoji: "🥗", available: true, popular: false },
+      { id: "d10", name: "Pastels maison", category: "Entrées", description: "Petits chaussons dorés, garnis de poisson assaisonné.", price: 2000, emoji: "🥟", available: true, popular: false }
+    ];
+    const fallbackTables = Array.from({ length: 100 }, (_, index) => {
+      const number = index + 1;
+      return { id: `T${String(number).padStart(2, "0")}`, name: `Table ${number}` };
+    });
     const navigation = [
       { id: "client", label: "Accueil", icon: "⌂", roles: ["admin"] },
       { id: "menu", label: "Menu & commande", mobileLabel: "Commander", icon: "♨", roles: ["admin"] },
@@ -436,6 +457,11 @@
         try {
           payload = JSON.parse(text);
         } catch (error) {
+          if (!response.ok) {
+            const unavailable = new Error("Le serveur Node.js n’est pas déployé ou n’est pas joignable. Le site statique seul ne peut pas envoyer de codes e-mail ni traiter les commandes.");
+            unavailable.status = response.status;
+            throw unavailable;
+          }
           throw new Error("Réponse serveur illisible. Réessayez plus tard.");
         }
       }
@@ -521,6 +547,7 @@
         const bootstrap = await apiRequest("/api/bootstrap");
         state.dishes = bootstrap.dishes;
         state.tables = bootstrap.tables;
+        state.orderingAvailable = true;
         currentPage = initialTable ? "client" : homePageForCurrentUser();
         try {
           const savedUrl = localStorage.getItem(publicUrlStorageKey);
@@ -535,9 +562,15 @@
           refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
         }
       } catch (error) {
-        console.error("Impossible d’initialiser l’application sécurisée.", error);
-        showToast(error.message || "Serveur indisponible. Démarrez l’application avec npm start.");
-        document.getElementById("submit-order").disabled = true;
+        console.warn("Le serveur de commande n’est pas disponible ; affichage de la carte de secours.", error);
+        state.dishes = fallbackDishes;
+        state.tables = fallbackTables;
+        state.orderingAvailable = false;
+        currentPage = initialTable ? "client" : homePageForCurrentUser();
+        const status = document.getElementById("service-status");
+        status.textContent = "L’API Node.js est indisponible. Le menu reste consultable, mais la connexion, les codes e-mail et les commandes nécessitent un serveur actif.";
+        status.hidden = false;
+        renderPage();
       }
     }
     function canAccessPage(page) {
@@ -610,10 +643,18 @@
       }
     }
     async function loadStaffMembers() {
-      state.staff = await apiRequest("/api/staff");
+      const [staff, pending] = await Promise.all([
+        apiRequest("/api/staff"),
+        apiRequest("/api/staff-signups")
+      ]);
+      state.staff = staff;
+      state.pendingStaffSignups = pending;
       document.getElementById("staff-list").innerHTML = state.staff.length
         ? state.staff.map((member, index) => `<div class="staff-row" style="--stagger:${Math.min(index, 8) * 40}ms"><span class="staff-avatar" aria-hidden="true">${member.role === "kitchen" ? "♨" : "♧"}</span><span class="staff-email">${escapeHtml(member.email)}</span><span class="staff-role">${escapeHtml(roleLabels[member.role] || member.role)}</span></div>`).join("")
         : '<div class="empty-state">Aucun compte de cuisinier ou de serveur pour le moment.</div>';
+      document.getElementById("pending-signup-list").innerHTML = state.pendingStaffSignups.length
+        ? state.pendingStaffSignups.map((signup, index) => `<div class="pending-signup-row" style="--stagger:${Math.min(index, 8) * 40}ms"><div><div class="staff-email">${escapeHtml(signup.email)}</div><div class="pending-signup-date">Demande reçue le ${new Date(signup.createdAt).toLocaleString("fr-FR")}</div></div><label class="sr-only" for="pending-role-${escapeHtml(signup.id)}">Rôle à attribuer à ${escapeHtml(signup.email)}</label><select id="pending-role-${escapeHtml(signup.id)}" aria-label="Rôle à attribuer à ${escapeHtml(signup.email)}"><option value="kitchen">Cuisine</option><option value="service">Service</option></select><button class="button small" data-approve-signup="${escapeHtml(signup.id)}">Valider</button><button class="button danger small" data-reject-signup="${escapeHtml(signup.id)}">Refuser</button></div>`).join("")
+        : '<div class="empty-state">Aucune inscription en attente.</div>';
     }
     function renderMenu() {
       const categories = ["Tout", ...new Set(state.dishes.map(dish => dish.category))];
@@ -646,7 +687,7 @@
         <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
         <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !</div>';
       document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
-      document.getElementById("submit-order").disabled = !lines.length || !state.tables.length;
+      document.getElementById("submit-order").disabled = !lines.length || !state.tables.length || !state.orderingAvailable;
     }
     function renderKitchen() {
       const columns = [
@@ -754,6 +795,10 @@
       if (amount > 0) showToast(`${dish.name} ajouté au panier.`);
     }
     async function submitOrder() {
+      if (!state.orderingAvailable) {
+        showToast("Le serveur de commande est indisponible. Votre commande n’a pas été envoyée.");
+        return;
+      }
       const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
       if (!lines.length) return;
       if (!state.tables.some(table => table.id === document.getElementById("table-select").value)) {
@@ -799,9 +844,12 @@
       }
     }
     function openLoginForm() {
-      staffCreationRequested = false;
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous pour accéder aux outils du restaurant.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse courriel</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">${state.adminSetupAvailable ? "Créer mon compte administrateur" : "Créer un compte (administrateur)"}</button><p id="staff-access-notice" hidden>Connectez-vous avec le compte administrateur pour créer les accès de l’équipe.</p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous avec votre adresse e-mail et votre mot de passe. Aucun code de confirmation n’est demandé à la connexion.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">${state.adminSetupAvailable ? "Créer mon compte administrateur" : "S’inscrire dans l’équipe"}</button><p id="staff-access-notice" hidden></p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
       document.getElementById("login-email").focus();
+    }
+    function openStaffSignupForm() {
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="staff-signup-title"><h2 id="staff-signup-title">Inscription équipe</h2><p>Créez votre accès avec votre e-mail et un mot de passe. L’administrateur examinera votre demande et attribuera votre rôle avant d’autoriser l’accès.</p><form id="staff-signup-form"><div class="field" style="text-align:left"><label for="signup-email">Adresse e-mail</label><input id="signup-email" type="email" autocomplete="email" maxlength="254" required></div><div class="field" style="text-align:left"><label for="signup-password">Mot de passe (8 à 128 caractères)</label><div class="password-control"><input id="signup-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="signup-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="signup-confirm-password">Confirmer le mot de passe</label><input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div><button class="button" style="width:100%" type="submit">Envoyer ma demande</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
+      document.getElementById("signup-email").focus();
     }
     function openAdminSetupForm() {
       adminSetupCodeSent = false;
@@ -832,6 +880,27 @@
         showToast(error.message);
       } finally {
         button.disabled = false;
+      }
+    }
+    async function submitStaffSignup(form) {
+      const submit = form.querySelector('button[type="submit"]');
+      const email = document.getElementById("signup-email").value.trim().toLowerCase();
+      const password = document.getElementById("signup-password").value;
+      if (password !== document.getElementById("signup-confirm-password").value) {
+        showToast("Les mots de passe ne correspondent pas.");
+        return;
+      }
+      submit.disabled = true;
+      try {
+        const result = await apiRequest("/api/staff-signups", {
+          method: "POST",
+          body: JSON.stringify({ email, password })
+        });
+        closeModal();
+        showToast(result.message || "Demande envoyée. Attendez la validation de l’administrateur.");
+      } catch (error) {
+        showToast(error.message);
+        submit.disabled = false;
       }
     }
     async function createInitialAdmin(form) {
@@ -888,22 +957,10 @@
         state.user = user.user;
         state.csrfToken = user.csrfToken;
         await refreshOrders();
-        const requestedStaffCreation = staffCreationRequested;
-        staffCreationRequested = false;
-        currentPage = requestedStaffCreation && state.user.role === "admin"
-          ? "manage"
-          : state.user.role === "kitchen" ? "kitchen" : state.user.role === "service" ? "floor" : "dashboard";
+        currentPage = state.user.role === "kitchen" ? "kitchen" : state.user.role === "service" ? "floor" : "dashboard";
         closeModal();
         renderPage();
         showToast("Connexion réussie.");
-        if (requestedStaffCreation && state.user.role !== "admin") {
-          showToast("La création des comptes est réservée à l’administrateur.");
-        } else if (requestedStaffCreation) {
-          window.requestAnimationFrame(() => {
-            document.getElementById("staff-form").scrollIntoView({ behavior: "smooth", block: "center" });
-            document.getElementById("staff-email").focus({ preventScroll: true });
-          });
-        }
       } catch (error) {
         showToast(error.message);
         submit.disabled = false;
@@ -962,6 +1019,29 @@
         showToast(error.message);
       } finally {
         submit.disabled = false;
+      }
+    }
+    async function approveStaffSignup(id) {
+      const role = document.getElementById(`pending-role-${id}`).value;
+      try {
+        const member = await apiRequest(`/api/staff-signups/${encodeURIComponent(id)}/approve`, {
+          method: "POST",
+          body: JSON.stringify({ role })
+        });
+        await loadStaffMembers();
+        showToast(`Inscription validée : ${member.email} peut maintenant se connecter.`);
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    async function rejectStaffSignup(id) {
+      if (!window.confirm("Refuser et supprimer cette demande d’inscription ?")) return;
+      try {
+        await apiRequest(`/api/staff-signups/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await loadStaffMembers();
+        showToast("Demande d’inscription refusée.");
+      } catch (error) {
+        showToast(error.message);
       }
     }
     async function reloadBootstrap() {
@@ -1052,14 +1132,15 @@
       if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
       if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
       if (target.dataset.printTable) printTable(target.dataset.printTable);
+      if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);
+      if (target.dataset.rejectSignup) rejectStaffSignup(target.dataset.rejectSignup);
       if (target.id === "submit-order") submitOrder();
       if (target.id === "login-button") openLoginForm();
       if (target.id === "create-staff-account") {
         if (state.adminSetupAvailable) {
           openAdminSetupForm();
         } else {
-          staffCreationRequested = true;
-          document.getElementById("staff-access-notice").hidden = false;
+          openStaffSignupForm();
         }
       }
       if (target.id === "send-admin-setup-code") sendAdminSetupCode(target);
@@ -1072,7 +1153,6 @@
         document.getElementById("customer-tracking").scrollIntoView({ behavior: "smooth", block: "start" });
       }
       if (target.id === "close-confirmation" || target.id === "cancel-dish") {
-        staffCreationRequested = false;
         closeModal();
       }
       if (target.id === "add-dish-button") openDishForm();
@@ -1082,6 +1162,11 @@
       if (event.target.id === "login-form") {
         event.preventDefault();
         await login(event.target);
+        return;
+      }
+      if (event.target.id === "staff-signup-form") {
+        event.preventDefault();
+        await submitStaffSignup(event.target);
         return;
       }
       if (event.target.id === "initial-admin-form") {
