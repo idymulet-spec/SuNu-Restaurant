@@ -1,13 +1,10 @@
 import "dotenv/config";
 import express from "express";
 import Database from "better-sqlite3";
-import nodemailer from "nodemailer";
 import QRCode from "qrcode";
 import {
-  createHmac,
   createHash,
   randomBytes,
-  randomInt,
   randomUUID,
   scrypt as scryptCallback,
   timingSafeEqual
@@ -27,46 +24,16 @@ await mkdir(dataDirectory, { recursive: true });
 const database = new Database(path.join(dataDirectory, "restaurant.sqlite"));
 const sessions = new Map();
 const loginAttempts = new Map();
-const adminSetupAttempts = new Map();
-const adminSetupEmailAttempts = new Map();
-const adminSetupCodes = new Map();
-const adminSetupCodeSecret = randomBytes(32);
+const staffSignupAttempts = new Map();
 const orderAttempts = new Map();
 const trackingAttempts = new Map();
 const qrAttempts = new Map();
-const smtpHost = (process.env.SMTP_HOST || "").trim();
-const smtpUser = (process.env.SMTP_USER || "").trim();
-const smtpPassword = process.env.SMTP_PASSWORD || "";
-const smtpFrom = (process.env.SMTP_FROM || smtpUser).trim();
-const smtpConfigurationPresent = Boolean(smtpUser || smtpPassword || (process.env.SMTP_FROM || "").trim());
-const smtpPort = Number(process.env.SMTP_PORT || 587);
-const smtpSecureValue = (process.env.SMTP_SECURE || "").toLowerCase();
-if (smtpConfigurationPresent && (!smtpHost || !smtpUser || !smtpPassword || !smtpFrom)) {
-  throw new Error("Configurez SMTP_HOST, SMTP_USER, SMTP_PASSWORD et éventuellement SMTP_FROM ensemble.");
-}
-if (smtpConfigurationPresent && (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
-  throw new Error("SMTP_PORT doit être un port valide.");
-}
-if (smtpSecureValue && !["true", "false"].includes(smtpSecureValue)) {
-  throw new Error("SMTP_SECURE doit être true ou false.");
-}
-const emailTransport = smtpConfigurationPresent
-  ? nodemailer.createTransport({
-    host: smtpHost,
-    port: smtpPort,
-    secure: smtpSecureValue ? smtpSecureValue === "true" : smtpPort === 465,
-    auth: { user: smtpUser, pass: smtpPassword }
-  })
-  : null;
 const cleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [token, session] of sessions) {
     if (session.expiresAt <= now) sessions.delete(token);
   }
-  for (const [email, setupCode] of adminSetupCodes) {
-    if (setupCode.expiresAt <= now) adminSetupCodes.delete(email);
-  }
-  for (const attempts of [loginAttempts, adminSetupAttempts, adminSetupEmailAttempts, orderAttempts, trackingAttempts, qrAttempts]) {
+  for (const attempts of [loginAttempts, staffSignupAttempts, orderAttempts, trackingAttempts, qrAttempts]) {
     for (const [address, entry] of attempts) {
       if (entry.resetAt <= now) attempts.delete(address);
     }
@@ -108,6 +75,13 @@ database.exec(`
     password_salt TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('admin', 'kitchen', 'service'))
+  );
+  CREATE TABLE IF NOT EXISTS pending_staff_signups (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_salt TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS dishes (
     id TEXT PRIMARY KEY,
@@ -156,6 +130,7 @@ database.exec(`
     role TEXT NOT NULL
   );
 `);
+database.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_single_admin ON users (role) WHERE role = 'admin'");
 
 if (database.prepare("SELECT COUNT(*) AS count FROM dishes").get().count === 0) {
   const insertDish = database.prepare("INSERT INTO dishes VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
@@ -188,8 +163,14 @@ async function configureUsers() {
     throw new Error("Configurez ADMIN_EMAIL et ADMIN_PASSWORD ensemble.");
   }
   const configured = roleDefinitions.slice(1).filter(([emailKey, passwordKey]) => process.env[emailKey] || process.env[passwordKey]);
-  if (adminEmailConfigured) configured.unshift(roleDefinitions[0]);
-  const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
+  const existingAdmin = database.prepare("SELECT email FROM users WHERE role = 'admin'").get();
+  if (!existingAdmin && !adminEmailConfigured) {
+    throw new Error("Aucun administrateur n’existe. Configurez ADMIN_EMAIL et ADMIN_PASSWORD dans l’environnement privé du serveur.");
+  }
+  if (existingAdmin && adminEmailConfigured && existingAdmin.email !== String(process.env.ADMIN_EMAIL).trim().toLowerCase()) {
+    throw new Error("ADMIN_EMAIL ne correspond pas au compte administrateur déjà enregistré.");
+  }
+  if (adminEmailConfigured && !existingAdmin) configured.unshift(roleDefinitions[0]);
   for (const [emailKey, passwordKey, role] of configured) {
     const email = String(process.env[emailKey] || "").trim().toLowerCase();
     const password = String(process.env[passwordKey] || "");
@@ -332,101 +313,10 @@ function orderWithItems(order) {
 
 app.get("/api/session", (req, res) => {
   const session = getSession(req, res, true);
-  const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
   res.json({
     csrfToken: session.csrf,
-    user: session.user ? { email: session.user.email, role: session.user.role } : null,
-    adminSetupAvailable: !adminExists,
-    emailConfigured: Boolean(emailTransport)
+    user: session.user ? { email: session.user.email, role: session.user.role } : null
   });
-});
-
-app.post(
-  "/api/setup/admin/send-code",
-  requireCsrf,
-  rateLimit(adminSetupAttempts, 5, 15 * 60 * 1000),
-  rateLimit(adminSetupEmailAttempts, 3, 60 * 60 * 1000, req => {
-    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    return email || "invalid";
-  }),
-  async (req, res) => {
-    const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
-    if (adminExists) return res.status(409).json({ error: "Le compte administrateur initial a déjà été créé." });
-    if (!emailTransport) {
-      return res.status(503).json({ error: "L’envoi de courriels n’est pas configuré sur le serveur." });
-    }
-    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-      return res.status(400).json({ error: "Saisissez une adresse courriel valide." });
-    }
-    const code = String(randomInt(100000, 1000000));
-    const codeHash = createHmac("sha256", adminSetupCodeSecret).update(`${email}:${code}`).digest();
-    try {
-      await emailTransport.sendMail({
-        from: smtpFrom,
-        to: email,
-        subject: "Votre code de configuration — Le Bon Goût",
-        text: `Votre code de configuration administrateur est ${code}. Il expire dans 10 minutes. Si vous n’avez pas demandé ce code, ignorez ce message.`,
-        html: `<p>Votre code de configuration administrateur est&nbsp;:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Il expire dans 10 minutes. Si vous n’avez pas demandé ce code, ignorez ce message.</p>`
-      });
-    } catch (error) {
-      console.error("Erreur SMTP:", error);
-      console.error("Échec de l’envoi du code de configuration administrateur.", error.code || error.name || "SMTP_ERROR");
-      return res.status(502).json({ error: "Le courriel n’a pas pu être envoyé. Vérifiez la configuration SMTP du serveur." });
-    }
-    adminSetupCodes.set(email, { hash: codeHash, expiresAt: Date.now() + 10 * 60 * 1000, attempts: 0 });
-    res.status(202).json({ message: "Un code de vérification vient d’être envoyé à cette adresse." });
-  }
-);
-
-app.post("/api/setup/admin", requireCsrf, rateLimit(adminSetupAttempts, 5, 15 * 60 * 1000), async (req, res, next) => {
-  try {
-    if (database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) {
-      return res.status(409).json({ error: "Le compte administrateur initial a déjà été créé." });
-    }
-    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    const password = typeof req.body.password === "string" ? req.body.password : "";
-    const code = typeof req.body.code === "string" ? req.body.code : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-      return res.status(400).json({ error: "Saisissez une adresse courriel valide." });
-    }
-    if (password.length < 5 || password.length > 128) {
-      return res.status(400).json({ error: "Le mot de passe doit contenir entre 5 et 128 caractères." });
-    }
-    const setupCode = adminSetupCodes.get(email);
-    if (!setupCode || setupCode.expiresAt <= Date.now() || !/^\d{6}$/.test(code)) {
-      if (setupCode?.expiresAt <= Date.now()) adminSetupCodes.delete(email);
-      return res.status(400).json({ error: "Code invalide ou expiré. Demandez un nouveau code par courriel." });
-    }
-    const suppliedCodeHash = createHmac("sha256", adminSetupCodeSecret).update(`${email}:${code}`).digest();
-    setupCode.attempts += 1;
-    if (!timingSafeEqual(suppliedCodeHash, setupCode.hash)) {
-      if (setupCode.attempts >= 5) adminSetupCodes.delete(email);
-      return res.status(400).json({ error: "Code invalide ou expiré. Demandez un nouveau code par courriel." });
-    }
-    const salt = randomBytes(16);
-    const hash = Buffer.from(await scrypt(password, salt, 64));
-    const user = { id: randomUUID(), email, role: "admin" };
-    const createAdmin = database.transaction(() => {
-      if (database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) return false;
-      database.prepare(`
-        INSERT INTO users (id, email, password_salt, password_hash, role)
-        VALUES (?, ?, ?, ?, 'admin')
-      `).run(user.id, user.email, salt.toString("hex"), hash.toString("hex"));
-      return true;
-    }).immediate();
-    if (!createAdmin) {
-      return res.status(409).json({ error: "Le compte administrateur initial a déjà été créé." });
-    }
-    adminSetupCodes.delete(email);
-    const csrfToken = createAuthenticatedSession(req, res, user);
-    res.status(201).json({ csrfToken, user: { email: user.email, role: user.role } });
-  } catch (error) {
-    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
-      return res.status(409).json({ error: "Un compte utilise déjà cette adresse courriel." });
-    }
-    next(error);
-  }
 });
 
 app.get("/api/bootstrap", (req, res) => {
@@ -437,6 +327,37 @@ app.get("/api/bootstrap", (req, res) => {
     ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
   `).all();
   res.json({ dishes, tables });
+});
+
+app.post("/api/staff-signups", requireCsrf, rateLimit(staffSignupAttempts, 5, 60 * 60 * 1000), async (req, res, next) => {
+  try {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: "Saisissez une adresse e-mail valide." });
+    }
+    if (password.length < 8 || password.length > 128) {
+      return res.status(400).json({ error: "Le mot de passe doit contenir entre 8 et 128 caractères." });
+    }
+    if (database.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) {
+      return res.status(409).json({ error: "Un compte utilise déjà cette adresse e-mail." });
+    }
+    if (database.prepare("SELECT 1 FROM pending_staff_signups WHERE email = ?").get(email)) {
+      return res.status(409).json({ error: "Une inscription avec cette adresse est déjà en attente de validation." });
+    }
+    const salt = randomBytes(16);
+    const hash = Buffer.from(await scrypt(password, salt, 64));
+    database.prepare(`
+      INSERT INTO pending_staff_signups (id, email, password_salt, password_hash, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(randomUUID(), email, salt.toString("hex"), hash.toString("hex"), Date.now());
+    res.status(202).json({ message: "Inscription reçue. L’administrateur doit valider votre compte avant votre première connexion." });
+  } catch (error) {
+    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return res.status(409).json({ error: "Une inscription ou un compte utilise déjà cette adresse e-mail." });
+    }
+    next(error);
+  }
 });
 
 app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000), async (req, res, next) => {
@@ -557,6 +478,54 @@ app.get("/api/staff", requireRole("admin"), (_req, res) => {
     ORDER BY role, email
   `).all();
   res.json(staff);
+});
+
+app.get("/api/staff-signups", requireRole("admin"), (_req, res) => {
+  const pending = database.prepare(`
+    SELECT id, email, created_at AS createdAt
+    FROM pending_staff_signups
+    ORDER BY created_at, email
+  `).all();
+  res.json(pending);
+});
+
+app.post("/api/staff-signups/:id/approve", requireCsrf, requireRole("admin"), (req, res, next) => {
+  try {
+    const role = req.body.role;
+    if (!["kitchen", "service"].includes(role)) {
+      return res.status(400).json({ error: "Choisissez le rôle cuisine ou service." });
+    }
+    const pending = database.prepare("SELECT id, email, password_salt, password_hash FROM pending_staff_signups WHERE id = ?").get(req.params.id);
+    if (!pending) return res.status(404).json({ error: "Inscription en attente introuvable." });
+    const user = { id: randomUUID(), email: pending.email, role };
+    const approve = database.transaction(() => {
+      if (database.prepare("SELECT 1 FROM users WHERE email = ?").get(pending.email)) {
+        return { conflict: true };
+      }
+      const current = database.prepare("SELECT id FROM pending_staff_signups WHERE id = ?").get(pending.id);
+      if (!current) return { missing: true };
+      database.prepare(`
+        INSERT INTO users (id, email, password_salt, password_hash, role)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(user.id, user.email, pending.password_salt, pending.password_hash, user.role);
+      database.prepare("DELETE FROM pending_staff_signups WHERE id = ?").run(pending.id);
+      return { user };
+    }).immediate();
+    if (approve.conflict) return res.status(409).json({ error: "Un compte utilise déjà cette adresse e-mail." });
+    if (approve.missing) return res.status(404).json({ error: "Inscription en attente introuvable." });
+    res.status(201).json(approve.user);
+  } catch (error) {
+    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return res.status(409).json({ error: "Un compte utilise déjà cette adresse e-mail." });
+    }
+    next(error);
+  }
+});
+
+app.delete("/api/staff-signups/:id", requireCsrf, requireRole("admin"), (req, res) => {
+  const result = database.prepare("DELETE FROM pending_staff_signups WHERE id = ?").run(req.params.id);
+  if (!result.changes) return res.status(404).json({ error: "Inscription en attente introuvable." });
+  res.status(204).end();
 });
 
 app.post("/api/staff", requireCsrf, requireRole("admin"), async (req, res, next) => {

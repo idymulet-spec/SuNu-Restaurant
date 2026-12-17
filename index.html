@@ -406,13 +406,11 @@
   <script nonce="__CSP_NONCE__">
     const publicUrlStorageKey = "le-bon-gout-public-url";
     const trackingStorageKey = "le-bon-gout-order-tracking";
-    let state = { dishes: [], tables: [], orders: [], staff: [], pendingStaffSignups: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSetupAvailable: false, emailConfigured: false, orderingAvailable: false };
+    let state = { dishes: [], tables: [], orders: [], staff: [], pendingStaffSignups: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, orderingAvailable: false };
     let cart = {};
     let selectedCategory = "Tout";
     let currentPage = "client";
     let toastTimer;
-    let adminSetupCodeSent = false;
-    let adminSetupCodeEmail = "";
     const fallbackDishes = [
       { id: "d1", name: "Poulet braisé du chef", category: "Nos plats", description: "Poulet mariné, braisé à la flamme, avec sa sauce maison.", price: 4500, emoji: "🍗", available: true, popular: true },
       { id: "d2", name: "Poisson façon capitaine", category: "Nos plats", description: "Poisson frais grillé, alloco doré et petite sauce relevée.", price: 5500, emoji: "🐟", available: true, popular: false },
@@ -458,7 +456,7 @@
           payload = JSON.parse(text);
         } catch (error) {
           if (!response.ok) {
-            const unavailable = new Error("Le serveur Node.js n’est pas déployé ou n’est pas joignable. Le site statique seul ne peut pas envoyer de codes e-mail ni traiter les commandes.");
+            const unavailable = new Error("Le serveur Node.js n’est pas déployé ou n’est pas joignable. Le site statique seul ne peut pas gérer les connexions ni traiter les commandes.");
             unavailable.status = response.status;
             throw unavailable;
           }
@@ -541,8 +539,6 @@
         const session = await apiRequest("/api/session");
         state.csrfToken = session.csrfToken;
         state.user = session.user;
-        state.adminSetupAvailable = session.adminSetupAvailable;
-        state.emailConfigured = session.emailConfigured;
         state.trackingTokens = loadTrackingTokens();
         const bootstrap = await apiRequest("/api/bootstrap");
         state.dishes = bootstrap.dishes;
@@ -568,7 +564,7 @@
         state.orderingAvailable = false;
         currentPage = initialTable ? "client" : homePageForCurrentUser();
         const status = document.getElementById("service-status");
-        status.textContent = "L’API Node.js est indisponible. Le menu reste consultable, mais la connexion, les codes e-mail et les commandes nécessitent un serveur actif.";
+        status.textContent = "L’API Node.js est indisponible. Le menu reste consultable, mais la connexion et les commandes nécessitent un serveur actif.";
         status.hidden = false;
         renderPage();
       }
@@ -844,43 +840,12 @@
       }
     }
     function openLoginForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous avec votre adresse e-mail et votre mot de passe. Aucun code de confirmation n’est demandé à la connexion.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">${state.adminSetupAvailable ? "Créer mon compte administrateur" : "S’inscrire dans l’équipe"}</button><p id="staff-access-notice" hidden></p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous avec votre adresse e-mail et votre mot de passe. Aucun code de confirmation n’est demandé à la connexion.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">S’inscrire dans l’équipe</button><p id="staff-access-notice" hidden></p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
       document.getElementById("login-email").focus();
     }
     function openStaffSignupForm() {
       document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="staff-signup-title"><h2 id="staff-signup-title">Inscription équipe</h2><p>Créez votre accès avec votre e-mail et un mot de passe. L’administrateur examinera votre demande et attribuera votre rôle avant d’autoriser l’accès.</p><form id="staff-signup-form"><div class="field" style="text-align:left"><label for="signup-email">Adresse e-mail</label><input id="signup-email" type="email" autocomplete="email" maxlength="254" required></div><div class="field" style="text-align:left"><label for="signup-password">Mot de passe (8 à 128 caractères)</label><div class="password-control"><input id="signup-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="signup-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="signup-confirm-password">Confirmer le mot de passe</label><input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div><button class="button" style="width:100%" type="submit">Envoyer ma demande</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
       document.getElementById("signup-email").focus();
-    }
-    function openAdminSetupForm() {
-      adminSetupCodeSent = false;
-      adminSetupCodeEmail = "";
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-setup-title"><h2 id="admin-setup-title">Créer votre compte administrateur</h2><p>Un code à usage unique sera envoyé à votre adresse courriel pour vérifier que vous en êtes le propriétaire.</p><form id="initial-admin-form"><div class="field" style="text-align:left"><label for="initial-admin-email">Adresse courriel</label><input id="initial-admin-email" type="email" autocomplete="username" maxlength="254" required></div><button class="button secondary" style="width:100%;margin:0 0 12px" id="send-admin-setup-code" type="button"${state.emailConfigured ? "" : " disabled"}>Envoyer le code par courriel</button><p id="admin-setup-mail-status" aria-live="polite">${state.emailConfigured ? "Le code expire après 10 minutes." : "L’envoi de courriels n’est pas encore configuré sur le serveur."}</p><div class="field" id="initial-admin-code-field" style="text-align:left" hidden><label for="initial-admin-code">Code reçu par courriel</label><input id="initial-admin-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" disabled></div><div class="field" style="text-align:left"><label for="initial-admin-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="initial-admin-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-confirm-password">Confirmer le mot de passe</label><div class="password-control"><input id="initial-admin-confirm-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-confirm-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit" disabled>Créer mon compte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
-      document.getElementById("initial-admin-email").focus();
-    }
-    async function sendAdminSetupCode(button) {
-      const emailInput = document.getElementById("initial-admin-email");
-      if (!emailInput.reportValidity()) return;
-      button.disabled = true;
-      try {
-        await apiRequest("/api/setup/admin/send-code", {
-          method: "POST",
-          body: JSON.stringify({ email: emailInput.value.trim() })
-        });
-        adminSetupCodeSent = true;
-        adminSetupCodeEmail = emailInput.value.trim().toLowerCase();
-        const codeField = document.getElementById("initial-admin-code");
-        codeField.disabled = false;
-        codeField.required = true;
-        document.getElementById("initial-admin-code-field").hidden = false;
-        document.getElementById("admin-setup-mail-status").textContent = "Code envoyé. Vérifiez votre boîte de réception et vos courriers indésirables.";
-        document.querySelector('#initial-admin-form button[type="submit"]').disabled = false;
-        button.textContent = "Renvoyer le code";
-        codeField.focus();
-      } catch (error) {
-        showToast(error.message);
-      } finally {
-        button.disabled = false;
-      }
     }
     async function submitStaffSignup(form) {
       const submit = form.querySelector('button[type="submit"]');
@@ -898,46 +863,6 @@
         });
         closeModal();
         showToast(result.message || "Demande envoyée. Attendez la validation de l’administrateur.");
-      } catch (error) {
-        showToast(error.message);
-        submit.disabled = false;
-      }
-    }
-    async function createInitialAdmin(form) {
-      const submit = form.querySelector('button[type="submit"]');
-      const email = document.getElementById("initial-admin-email").value.trim().toLowerCase();
-      if (!adminSetupCodeSent || email !== adminSetupCodeEmail) {
-        showToast("Envoyez un code de vérification à cette adresse avant de créer le compte.");
-        return;
-      }
-      const password = document.getElementById("initial-admin-password").value;
-      if (password !== document.getElementById("initial-admin-confirm-password").value) {
-        showToast("Les mots de passe ne correspondent pas.");
-        return;
-      }
-      submit.disabled = true;
-      try {
-        const result = await apiRequest("/api/setup/admin", {
-          method: "POST",
-          body: JSON.stringify({
-            email,
-            password,
-            code: document.getElementById("initial-admin-code").value.trim()
-          })
-        });
-        state.user = result.user;
-        state.csrfToken = result.csrfToken;
-        state.adminSetupAvailable = false;
-        adminSetupCodeSent = false;
-        adminSetupCodeEmail = "";
-        currentPage = "dashboard";
-        closeModal();
-        renderPage();
-        showToast("Votre compte administrateur est créé.");
-        refreshOrders().then(renderPage).catch(error => {
-          console.error("Impossible d’actualiser les commandes après la création du compte.", error);
-          showToast("Compte créé. Impossible d’actualiser les commandes pour le moment.");
-        });
       } catch (error) {
         showToast(error.message);
         submit.disabled = false;
@@ -974,8 +899,6 @@
         state.csrfToken = "";
         const session = await apiRequest("/api/session");
         state.csrfToken = session.csrfToken;
-        state.adminSetupAvailable = session.adminSetupAvailable;
-        state.emailConfigured = session.emailConfigured;
         currentPage = "client";
         renderPage();
         showToast("Vous êtes déconnecté.");
@@ -1136,14 +1059,7 @@
       if (target.dataset.rejectSignup) rejectStaffSignup(target.dataset.rejectSignup);
       if (target.id === "submit-order") submitOrder();
       if (target.id === "login-button") openLoginForm();
-      if (target.id === "create-staff-account") {
-        if (state.adminSetupAvailable) {
-          openAdminSetupForm();
-        } else {
-          openStaffSignupForm();
-        }
-      }
-      if (target.id === "send-admin-setup-code") sendAdminSetupCode(target);
+      if (target.id === "create-staff-account") openStaffSignupForm();
       if (target.id === "back-to-login") openLoginForm();
       if (target.dataset.refreshTracking) {
         refreshTrackedOrders().then(() => showToast("Suivi actualisé.")).catch(() => showToast("Impossible d’actualiser le suivi. Vérifiez votre connexion."));
@@ -1167,11 +1083,6 @@
       if (event.target.id === "staff-signup-form") {
         event.preventDefault();
         await submitStaffSignup(event.target);
-        return;
-      }
-      if (event.target.id === "initial-admin-form") {
-        event.preventDefault();
-        await createInitialAdmin(event.target);
         return;
       }
       if (event.target.id === "staff-form") {
