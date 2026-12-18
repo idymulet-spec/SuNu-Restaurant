@@ -1,5 +1,5 @@
 services:
-  - type: web
+  - type: Web 
     name: le-bon-gout-sunu
     runtime: node
     region: frankfurt
@@ -13,9 +13,11 @@ services:
       - key: DATA_DIR
         value: /var/data
       - key: ADMIN_EMAIL
-        sync: false
+        value: idymulet@gmail.com
+        sync: True
       - key: ADMIN_PASSWORD
-        sync: false
+        value: Mullzik30
+        sync: True
     disk:
       name: restaurant-data
       mountPath: /var/data

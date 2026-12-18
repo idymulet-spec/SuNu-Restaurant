@@ -24,6 +24,7 @@ await mkdir(dataDirectory, { recursive: true });
 const database = new Database(path.join(dataDirectory, "restaurant.sqlite"));
 const sessions = new Map();
 const loginAttempts = new Map();
+const adminSignupAttempts = new Map();
 const staffSignupAttempts = new Map();
 const orderAttempts = new Map();
 const trackingAttempts = new Map();
@@ -33,7 +34,7 @@ const cleanupTimer = setInterval(() => {
   for (const [token, session] of sessions) {
     if (session.expiresAt <= now) sessions.delete(token);
   }
-  for (const attempts of [loginAttempts, staffSignupAttempts, orderAttempts, trackingAttempts, qrAttempts]) {
+  for (const attempts of [loginAttempts, adminSignupAttempts, staffSignupAttempts, orderAttempts, trackingAttempts, qrAttempts]) {
     for (const [address, entry] of attempts) {
       if (entry.resetAt <= now) attempts.delete(address);
     }
@@ -170,7 +171,16 @@ async function configureUsers() {
   if (existingAdmin && adminEmailConfigured && existingAdmin.email !== String(process.env.ADMIN_EMAIL).trim().toLowerCase()) {
     throw new Error("ADMIN_EMAIL ne correspond pas au compte administrateur déjà enregistré.");
   }
-  if (adminEmailConfigured && !existingAdmin) configured.unshift(roleDefinitions[0]);
+  if (!existingAdmin) {
+    const email = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+    const password = String(process.env.ADMIN_PASSWORD || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 5 || password.length > 128) {
+      throw new Error("ADMIN_EMAIL doit être une adresse valide et ADMIN_PASSWORD un mot de passe de 5 à 128 caractères.");
+    }
+    if (configured.some(([emailKey]) => String(process.env[emailKey] || "").trim().toLowerCase() === email)) {
+      throw new Error("ADMIN_EMAIL ne peut pas être utilisé aussi par un compte cuisine ou service.");
+    }
+  }
   for (const [emailKey, passwordKey, role] of configured) {
     const email = String(process.env[emailKey] || "").trim().toLowerCase();
     const password = String(process.env[passwordKey] || "");
@@ -313,9 +323,11 @@ function orderWithItems(order) {
 
 app.get("/api/session", (req, res) => {
   const session = getSession(req, res, true);
+  const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
   res.json({
     csrfToken: session.csrf,
-    user: session.user ? { email: session.user.email, role: session.user.role } : null
+    user: session.user ? { email: session.user.email, role: session.user.role } : null,
+    adminSignupAvailable: !adminExists
   });
 });
 
@@ -360,6 +372,49 @@ app.post("/api/staff-signups", requireCsrf, rateLimit(staffSignupAttempts, 5, 60
   }
 });
 
+app.post("/api/setup/admin", requireCsrf, rateLimit(adminSignupAttempts, 5, 15 * 60 * 1000), async (req, res, next) => {
+  try {
+    if (database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) {
+      return res.status(409).json({ error: "Le compte administrateur existe déjà. Connectez-vous." });
+    }
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const configuredEmailHash = createHash("sha256").update(String(process.env.ADMIN_EMAIL || "").trim().toLowerCase()).digest();
+    const submittedEmailHash = createHash("sha256").update(email).digest();
+    const configuredPasswordHash = createHash("sha256").update(String(process.env.ADMIN_PASSWORD || "")).digest();
+    const submittedPasswordHash = createHash("sha256").update(password).digest();
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      email.length > 254 ||
+      password.length < 5 ||
+      password.length > 128 ||
+      !timingSafeEqual(submittedEmailHash, configuredEmailHash) ||
+      !timingSafeEqual(submittedPasswordHash, configuredPasswordHash)
+    ) {
+      return res.status(401).json({ error: "Les identifiants ne correspondent pas à la configuration privée de l’administrateur." });
+    }
+    const salt = randomBytes(16);
+    const hash = Buffer.from(await scrypt(password, salt, 64));
+    const user = { id: randomUUID(), email, role: "admin" };
+    const created = database.transaction(() => {
+      if (database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get()) return false;
+      database.prepare(`
+        INSERT INTO users (id, email, password_salt, password_hash, role)
+        VALUES (?, ?, ?, ?, 'admin')
+      `).run(user.id, user.email, salt.toString("hex"), hash.toString("hex"));
+      return true;
+    }).immediate();
+    if (!created) return res.status(409).json({ error: "Le compte administrateur existe déjà. Connectez-vous." });
+    const csrfToken = createAuthenticatedSession(req, res, user);
+    res.status(201).json({ csrfToken, user: { email: user.email, role: user.role } });
+  } catch (error) {
+    if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return res.status(409).json({ error: "Le compte administrateur existe déjà. Connectez-vous." });
+    }
+    next(error);
+  }
+});
+
 app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000), async (req, res, next) => {
   try {
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
@@ -386,9 +441,12 @@ app.post("/api/logout", requireCsrf, (req, res) => {
 });
 
 app.get("/api/orders", requireRole("admin", "kitchen", "service"), (req, res) => {
-  const query = req.session.user.role === "admin"
+  const role = req.session.user.role;
+  const query = role === "admin"
     ? database.prepare("SELECT * FROM orders ORDER BY created_at DESC")
-    : database.prepare("SELECT * FROM orders WHERE status IN ('nouvelle', 'preparation', 'prete') ORDER BY created_at ASC");
+    : role === "kitchen"
+      ? database.prepare("SELECT * FROM orders WHERE status IN ('nouvelle', 'preparation') ORDER BY created_at ASC")
+      : database.prepare("SELECT * FROM orders WHERE status = 'prete' ORDER BY created_at ASC");
   res.json(query.all().map(orderWithItems));
 });
 
