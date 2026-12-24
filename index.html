@@ -440,6 +440,7 @@
     const roleLabels = { admin: "Administrateur", kitchen: "Cuisine", service: "Service en salle" };
     const money = value => new Intl.NumberFormat("fr-FR").format(value) + " FCFA";
     const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    const API_BASE="https://sunu-restaurant-1.onrender.com";
     async function apiRequest(path, options = {}) {
       if (window.location.protocol === "file:") {
         throw new Error("Lancez l’application avec npm start, puis ouvrez http://localhost:3000.");
@@ -448,7 +449,7 @@
       const headers = { Accept: "application/json", ...options.headers };
       if (options.body !== undefined) headers["Content-Type"] = "application/json";
       if (!["GET", "HEAD", "OPTIONS"].includes(method) && state.csrfToken) headers["X-CSRF-Token"] = state.csrfToken;
-      const response = await fetch(path, { ...options, method, headers, credentials: "same-origin" });
+      const response = await fetch(API_BASE + path, { ...options, method, headers, credentials: "same-origin" });
       const text = await response.text();
       let payload = {};
       if (text) {
