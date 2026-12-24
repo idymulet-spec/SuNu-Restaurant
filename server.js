@@ -75,8 +75,10 @@ database.exec(`
     email TEXT NOT NULL UNIQUE,
     password_salt TEXT NOT NULL,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('admin', 'kitchen', 'service'))
+    role TEXT NOT NULL CHECK (role IN ('admin', 'kitchen', 'service')),
+    active INTEGER NOT NULL CHECK (active IN (0, 1)) DEFAULT 1
   );
+}
   CREATE TABLE IF NOT EXISTS pending_staff_signups (
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
@@ -131,6 +133,11 @@ database.exec(`
     role TEXT NOT NULL
   );
 `);
+const columns = database.prepare("PRAGMA table_info(users)").all();
+    const hasActive = columns.some(c => c.name === 'active');
+    if (!hasActive) {
+    database.exec("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1");
+    }
 database.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_single_admin ON users (role) WHERE role = 'admin'");
 
 if (database.prepare("SELECT COUNT(*) AS count FROM dishes").get().count === 0) {

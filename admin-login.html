@@ -15,6 +15,7 @@
   <script>
     document.getElementById('adminForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const API_BASE = "https://sunu-restaurant-1.onrender.com";
       const res = await fetch(`${API_BASE}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
