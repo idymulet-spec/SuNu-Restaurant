@@ -148,13 +148,6 @@
     .quantity { display: flex; gap: 8px; align-items: center; }
     .quantity button { display: grid; width: 24px; height: 24px; place-items: center; color: var(--green-dark); background: #fff1e2; border: 0; border-radius: 6px; font-size: 14px; }
     .quantity span { min-width: 10px; font-size: 10px; font-weight: 700; text-align: center; }
-    .payment-methods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 10px; }
-    .payment-method-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; background: #fffaf5; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; font-weight: 650; cursor: pointer; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
-    .payment-method-label:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 28px rgba(36, 25, 16, 0.12); border-color: #d89656; }
-    .payment-method-content { display: flex; align-items: center; gap: 6px; }
-    .payment-method-label input { accent-color: var(--green); }
-    .payment-method-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 16px; flex-shrink: 0; }
-    .payment-method-icon svg { width: 100%; height: 100%; display: block; }
     .customer-fields { display: grid; gap: 8px; margin: 10px 0 14px; }
     .customer-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .customer-input { width: 100%; min-height: 33px; padding: 6px 8px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; }
@@ -198,9 +191,6 @@
     .status.prete { color: #96470f; background: #ffe5c9; }
     .status.servie { color: #64605c; background: #f1efed; }
     .status.annulee { color: #a84c40; background: #faeae7; }
-    .status.paid { color: #216839; background: #e3f2e8; margin-left: 6px; }
-    .status.pending { color: #94500f; background: #fff0dc; margin-left: 6px; }
-    .status.failed { color: #a84c40; background: #faeae7; margin-left: 6px; }
     .empty-state { padding: 34px 14px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
     .empty-state .empty-icon { font-size: 30px; }
     .popular-list { display: grid; gap: 16px; }
@@ -360,7 +350,41 @@
             <div class="banner-copy"><div class="banner-kicker">Bienvenue chez Le Bon Goût</div><div class="banner-title">Nous sommes ravis<br>de vous accueillir.</div><p class="banner-description">Installez-vous confortablement et découvrez une cuisine généreuse, préparée avec soin. Votre table est prête, il ne vous reste qu’à choisir.</p><button class="button secondary banner-cta" data-page="menu">Entrer dans le menu et commander ↓</button></div>
             <div class="banner-art" aria-hidden="true">🍲</div>
           </div>
-          <div class="welcome-note"><span class="welcome-note-icon" aria-hidden="true">✦</span><div><strong>Un moment gourmand vous attend</strong><p>Parcourez le menu, composez votre commande et suivez sa préparation directement depuis votre téléphone.</p></div></div>
+          <div class="welcome-note" style="margin-bottom: 25px;"><span class="welcome-note-icon" aria-hidden="true">✦</span><div><strong>Un moment gourmand vous attend</strong><p>Parcourez le menu, composez votre commande et suivez sa préparation directement depuis votre téléphone.</p></div></div>
+          
+          <div class="panel" style="max-width: 760px; margin: 0 auto;">
+            <div class="panel-heading">
+              <div>
+                <h2>Contactez-nous</h2>
+                <p>Envoyez-nous un message, nous vous répondrons rapidement.</p>
+              </div>
+            </div>
+            <form id="customer-contact-form">
+              <div class="customer-fields">
+                <div class="customer-field-row">
+                  <div class="field" style="margin:0;">
+                    <label for="contact-name">Nom</label>
+                    <input type="text" class="customer-input" id="contact-name" placeholder="Nom" required>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="contact-surname">Prénom</label>
+                    <input type="text" class="customer-input" id="contact-surname" placeholder="Prénom" required>
+                  </div>
+                </div>
+                <div class="customer-field-row">
+                  <div class="field" style="margin:0;">
+                    <label for="contact-email">Email</label>
+                    <input type="email" class="customer-input" id="contact-email" placeholder="Email" required>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label for="contact-phone">Téléphone</label>
+                    <input type="tel" class="customer-input" id="contact-phone" placeholder="Téléphone" required>
+                  </div>
+                </div>
+              </div>
+              <button class="button" type="submit" style="width:150px; margin-top: 10px;">Envoyer</button>
+            </form>
+          </div>
         </section>
         <section class="page" id="page-menu">
           <div class="page-heading"><div><div class="eyebrow">Le Bon Goût · votre table</div><h1>Menu & commande</h1><p class="subtitle">Choisissez vos plats et envoyez votre commande directement en cuisine, sans compte.</p></div><button class="button secondary small" data-page="client">← Retour à l’accueil</button></div>
@@ -379,40 +403,6 @@
               <label class="sr-only" for="table-select">Votre table</label>
               <select class="table-select" id="table-select" aria-label="Choisir votre table"></select>
               <div class="cart-items" id="cart-items"></div>
-              <div class="payment-methods">
-                <label class="payment-method-label">
-                  <span class="payment-method-content">
-                    <input type="radio" name="paymentMethod" value="cash" checked> Espèces
-                  </span>
-                  <span class="payment-method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
-                  </span>
-                </label>
-                <label class="payment-method-label">
-                  <span class="payment-method-content">
-                    <input type="radio" name="paymentMethod" value="om"> Orange Money
-                  </span>
-                  <span class="payment-method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="#FF6600"/><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" fill="#FFF"/></svg>
-                  </span>
-                </label>
-                <label class="payment-method-label">
-                  <span class="payment-method-content">
-                    <input type="radio" name="paymentMethod" value="wave"> Wave
-                  </span>
-                  <span class="payment-method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="#11b3e5" stroke-width="2.5"><path d="M2 12c3-4 5-4 8 0s5 4 8 0" stroke-linecap="round"/><path d="M2 16c3-4 5-4 8 0s5 4 8 0" stroke-linecap="round"/></svg>
-                  </span>
-                </label>
-                <label class="payment-method-label">
-                  <span class="payment-method-content">
-                    <input type="radio" name="paymentMethod" value="card"> Carte bancaire
-                  </span>
-                  <span class="payment-method-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-                  </span>
-                </label>
-              </div>
               <div class="customer-fields">
                 <div class="customer-field-row">
                   <input type="text" class="customer-input" id="customer-firstname" placeholder="Prénom" required>
@@ -426,7 +416,7 @@
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
               <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
               <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="true">→</span></button>
-              <p class="cart-footnote">Le règlement en ligne est sécurisé par Unitec Pay.</p>
+              <p class="cart-footnote">Paiement sur place à la livraison ou au comptoir.</p>
             </aside>
           </div>
         </section>
@@ -444,6 +434,18 @@
           <div class="dashboard-grid">
             <div class="panel"><div class="panel-heading"><div><h2>Commandes récentes</h2><p>Les dernières commandes du restaurant.</p></div><button class="button secondary small" data-page="floor">Voir le service →</button></div><div class="table-wrap" id="recent-orders"></div></div>
             <div class="panel"><div class="panel-heading"><div><h2>Plats populaires</h2><p>Les préférés de vos clients.</p></div></div><div class="popular-list" id="popular-list"></div></div>
+          </div>
+          <div class="panel" style="margin-top: 20px;">
+            <div class="panel-heading">
+              <div>
+                <h2>Historique du formulaire de contact</h2>
+                <p>Consultez les messages et demandes soumis par les clients.</p>
+              </div>
+              <button class="button danger small" id="reset-contact-history">Réinitialiser l'historique</button>
+            </div>
+            <div class="table-wrap" id="contact-history-table-wrap">
+              <div class="empty-state">Chargement de l'historique...</div>
+            </div>
           </div>
         </section>
         <section class="page" id="page-manage">
@@ -493,7 +495,7 @@
     ];
     const fallbackTables = Array.from({ length: 100 }, (_, index) => {
       const number = index + 1;
-      return { id: `T${String(number).padStart(2, "0")}`, name: `Table ${number}` };
+      return { id: `T${String(number).padStart(2, "0")}`, name: `Table ${number}`, available: true };
     });
     const navigation = [
       { id: "client", label: "Accueil", icon: "⌂", roles: ["admin"] },
@@ -541,6 +543,31 @@
     }
     async function refreshOrders() {
       state.orders = await apiRequest("/api/orders");
+    }
+    async function loadContactHistory() {
+      const wrap = document.getElementById("contact-history-table-wrap");
+      if (!wrap) return;
+      try {
+        const submissions = await apiRequest("/api/contact/history");
+        if (!submissions.length) {
+          wrap.innerHTML = '<div class="empty-state">Aucun message de contact enregistré pour le moment.</div>';
+          return;
+        }
+        wrap.innerHTML = `<table><thead><tr><th>Nom</th><th>Prénom</th><th>Email</th><th>Téléphone</th><th>Date</th></tr></thead><tbody>${submissions.map(s => `<tr><td class="table-strong">${escapeHtml(s.name)}</td><td>${escapeHtml(s.surname)}</td><td>${escapeHtml(s.email)}</td><td>${escapeHtml(s.phone)}</td><td>${new Date(s.createdAt).toLocaleString("fr-FR")}</td></tr>`).join("")}</tbody></table>`;
+      } catch (e) {
+        console.error("Erreur chargement historique contact:", e);
+        wrap.innerHTML = '<div class="empty-state">Erreur lors du chargement de l’historique.</div>';
+      }
+    }
+    async function resetContactHistory() {
+      if (!window.confirm("Voulez-vous vraiment réinitialiser l'historique des contacts ?")) return;
+      try {
+        await apiRequest("/api/contact/history", { method: "DELETE" });
+        await loadContactHistory();
+        showToast("Historique réinitialisé avec succès.");
+      } catch (e) {
+        showToast(e.message || "Erreur lors de la réinitialisation.");
+      }
     }
     function loadTrackingTokens() {
       try {
@@ -599,11 +626,7 @@
             servie: "Commande servie. Bon appétit !"
           };
           const items = order.items.map(item => `${item.quantity}× ${escapeHtml(item.name)}`).join(" · ");
-          const paymentStatusLabels = { pending: "Paiement en attente", paid: "Payé", failed: "Paiement échoué" };
-          const paymentMethodLabels = { cash: "Espèces", om: "Orange Money", wave: "Wave", card: "Carte bancaire" };
-          const payStatus = order.paymentStatus || "pending";
-          const payMethod = order.paymentMethod || "cash";
-          return `<article class="tracking-card"><div class="tracking-card-top"><div class="tracking-order-number">Commande #${escapeHtml(order.number)}</div><div><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span><span class="status ${escapeHtml(payStatus)}">${escapeHtml(paymentStatusLabels[payStatus] || payStatus)} (${escapeHtml(paymentMethodLabels[payMethod] || payMethod)})</span></div></div><div class="tracking-order-meta">${escapeHtml(order.tableName)} · passée à ${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div><div class="tracking-items">${items}</div><p class="tracking-message">${escapeHtml(descriptions[order.status] || "Statut de commande mis à jour.")}</p><div class="tracking-updated">Dernière mise à jour : ${new Date(order.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></article>`;
+          return `<article class="tracking-card"><div class="tracking-card-top"><div class="tracking-order-number">Commande #${escapeHtml(order.number)}</div><div><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></div></div><div class="tracking-order-meta">${escapeHtml(order.tableName)} · passée à ${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div><div class="tracking-items">${items}</div><p class="tracking-message">${escapeHtml(descriptions[order.status] || "Statut de commande mis à jour.")}</p><div class="tracking-updated">Dernière mise à jour : ${new Date(order.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></article>`;
         }).join("")
         : `<div class="empty-state">${escapeHtml(state.trackingError || "Chargement de vos commandes…")}</div>`;
     }
@@ -703,7 +726,12 @@
       if (currentPage === "menu") renderMenu();
       if (currentPage === "kitchen") renderKitchen();
       if (currentPage === "floor") renderFloor();
-      if (currentPage === "dashboard") renderDashboard();
+      if (currentPage === "dashboard") {
+        renderDashboard();
+        if (state.user && state.user.role === "admin") {
+          loadContactHistory();
+        }
+      }
       if (currentPage === "manage") {
         renderManagement();
         loadStaffMembers().catch(error => {
@@ -739,8 +767,13 @@
         </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
       const select = document.getElementById("table-select");
       const previous = select.value || initialTable;
-      select.innerHTML = state.tables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
-      if (state.tables.some(table => table.id === previous)) select.value = previous;
+      const availableTables = state.tables.filter(table => table.available);
+      select.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
+      if (availableTables.some(table => table.id === previous)) {
+        select.value = previous;
+      } else if (availableTables.length > 0) {
+        select.value = availableTables[0].id;
+      }
       renderCart();
     }
     function renderCart(animate = false) {
@@ -757,7 +790,8 @@
         <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
         <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !</div>';
       document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
-      document.getElementById("submit-order").disabled = !lines.length || !state.tables.length || !state.orderingAvailable;
+      const availableTablesCount = state.tables.filter(t => t.available).length;
+      document.getElementById("submit-order").disabled = !lines.length || availableTablesCount === 0 || !state.orderingAvailable;
     }
     function renderKitchen() {
       const columns = [
@@ -840,7 +874,7 @@
       document.getElementById("manage-tables").innerHTML = state.tables.length ? state.tables.map((table, index) => {
         const link = tableUrl(table);
         const qr = link ? `<img class="table-qr" src="/api/qr?data=${encodeURIComponent(link)}" alt="QR code de ${escapeHtml(table.name)}">` : '<div class="qr-placeholder">À générer après publication</div>';
-        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
+        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability ${table.available ? "on" : "off"}" style="align-self:center;margin-right:6px;">${table.available ? "Disponible" : "Occupée"}</span><button class="button secondary small" data-toggle-table="${escapeHtml(table.id)}">${table.available ? "Marquer occupée" : "Libérer"}</button><button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
       }).join("") : '<div class="empty-state">Ajoutez une table pour commencer.</div>';
     }
     async function setOrderStatus(orderId, status) {
@@ -869,17 +903,16 @@
       }
       const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
       if (!lines.length) return;
-      if (!state.tables.some(table => table.id === document.getElementById("table-select").value)) {
-        showToast("Choisissez une table avant d’envoyer votre commande.");
+      const selectedTableId = document.getElementById("table-select").value;
+      const table = state.tables.find(item => item.id === selectedTableId);
+      if (!table || !table.available) {
+        showToast("Cette table n’est pas disponible pour le moment.");
         return;
       }
       if (lines.some(line => !line.dish.available)) {
         showToast("Un plat de votre panier n’est plus disponible. Vérifiez votre sélection.");
         return;
       }
-      const table = state.tables.find(item => item.id === document.getElementById("table-select").value);
-      const paymentMethodRadio = document.querySelector('input[name="paymentMethod"]:checked');
-      const paymentMethod = paymentMethodRadio ? paymentMethodRadio.value : "cash";
       const firstName = document.getElementById("customer-firstname").value.trim();
       const lastName = document.getElementById("customer-lastname").value.trim();
       const email = document.getElementById("customer-email").value.trim();
@@ -893,21 +926,14 @@
       const button = document.getElementById("submit-order");
       button.disabled = true;
       try {
-        const result = await apiRequest("/api/payments/initiate", {
+        const result = await apiRequest("/api/orders", {
           method: "POST",
           body: JSON.stringify({
             tableId: table.id,
             items: lines.map(({ dish, quantity }) => ({ dishId: dish.id, quantity })),
-            note: document.getElementById("order-note").value.trim(),
-            paymentMethod,
-            customer: { firstName, lastName, email, phone }
+            note: document.getElementById("order-note").value.trim()
           })
         });
-
-        if (result.paymentUrl) {
-          window.location.href = result.paymentUrl;
-          return;
-        }
 
         const trackingSaved = rememberTrackingToken(result.trackingToken);
         state.trackedOrders = [{
@@ -916,8 +942,6 @@
           createdAt: result.createdAt,
           updatedAt: result.createdAt,
           status: "nouvelle",
-          paymentMethod: paymentMethod,
-          paymentStatus: result.paymentStatus || "pending",
           items: lines.map(({ dish, quantity }) => ({ name: dish.name, quantity }))
         }, ...state.trackedOrders.filter(order => order.number !== result.number)].slice(0, 20);
         state.trackingError = "";
@@ -1046,6 +1070,20 @@
         });
         dish.available = result.available;
         if (!dish.available) delete cart[dish.id];
+        renderPage();
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+    async function toggleTableAvailability(id) {
+      const table = state.tables.find(item => item.id === id);
+      if (!table) return;
+      try {
+        const result = await apiRequest(`/api/tables/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ available: !table.available })
+        });
+        table.available = result.available;
         renderPage();
       } catch (error) {
         showToast(error.message);
@@ -1183,6 +1221,7 @@
       if (target.dataset.quantity) updateQuantity(target.dataset.quantity, Number(target.dataset.change));
       if (target.dataset.status) setOrderStatus(target.dataset.status, target.dataset.next);
       if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
+      if (target.dataset.toggleTable) toggleTableAvailability(target.dataset.toggleTable);
       if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
       if (target.dataset.printTable) printTable(target.dataset.printTable);
       if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);
@@ -1192,6 +1231,7 @@
       if (target.id === "create-staff-account") openStaffSignupForm();
       if (target.id === "create-admin-account") openAdminSignupForm();
       if (target.id === "back-to-login") openLoginForm();
+      if (target.id === "reset-contact-history") resetContactHistory();
       if (target.dataset.refreshTracking) {
         refreshTrackedOrders().then(() => showToast("Suivi actualisé.")).catch(() => showToast("Impossible d’actualiser le suivi. Vérifiez votre connexion."));
       }
@@ -1206,6 +1246,24 @@
       if (target.id === "logout-button") logout();
     });
     document.addEventListener("submit", async event => {
+      if (event.target.id === "customer-contact-form") {
+        event.preventDefault();
+        const name = document.getElementById("contact-name").value.trim();
+        const surname = document.getElementById("contact-surname").value.trim();
+        const email = document.getElementById("contact-email").value.trim();
+        const phone = document.getElementById("contact-phone").value.trim();
+        try {
+          await apiRequest("/api/contact", {
+            method: "POST",
+            body: JSON.stringify({ name, surname, email, phone })
+          });
+          event.target.reset();
+          showToast("Votre message a bien été envoyé !");
+        } catch (e) {
+          showToast(e.message || "Erreur lors de l'envoi du message.");
+        }
+        return;
+      }
       if (event.target.id === "login-form") {
         event.preventDefault();
         await login(event.target);
