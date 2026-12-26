@@ -117,10 +117,10 @@
     .category-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(38,48,34,.08); }
     .category-btn.active { color: #fff; background: var(--green); border-color: var(--green); animation: badge-pop .25s ease; }
     .dish-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
-    .dish-card { overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 13px; animation: rise-in .52s cubic-bezier(.22,1,.36,1) both; animation-delay: var(--stagger, 0ms); transition: border-color .28s ease, box-shadow .28s ease, transform .38s cubic-bezier(.22,1,.36,1); }
-    .dish-card:hover { border-color: #e7bd95; box-shadow: var(--shadow); transform: translateY(-4px); }
-    .dish-image > span { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
-    .dish-card:hover .dish-image > span { transform: scale(1.12) rotate(-4deg); }
+    .dish-card { overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 13px; animation: rise-in .52s cubic-bezier(.22,1,.36,1) both; animation-delay: var(--stagger, 0ms); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
+    .dish-card:hover { transform: translateY(-6px) scale(1.02); box-shadow: 0 20px 40px rgba(36, 25, 16, 0.15); border-color: #d89656; }
+    .dish-image > span { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
+    .dish-card:hover .dish-image > span { transform: scale(1.15) rotate(-3deg); }
     .dish-image { position: relative; display: grid; height: 138px; place-items: center; overflow: hidden; background: linear-gradient(135deg, #fff8f1, #f4d8bc); font-size: 61px; }
     .dish-image::after { position: absolute; right: -25px; bottom: -43px; width: 120px; height: 120px; content: ""; background: rgba(255,255,255,.35); border-radius: 50%; }
     .dish-tag { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 5px 8px; color: #91440f; background: rgba(255,255,255,.92); border-radius: 20px; font-size: 9px; font-weight: 700; }
@@ -149,8 +149,12 @@
     .quantity button { display: grid; width: 24px; height: 24px; place-items: center; color: var(--green-dark); background: #fff1e2; border: 0; border-radius: 6px; font-size: 14px; }
     .quantity span { min-width: 10px; font-size: 10px; font-weight: 700; text-align: center; }
     .payment-methods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 10px; }
-    .payment-method-label { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #fffaf5; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; font-weight: 650; cursor: pointer; }
+    .payment-method-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; background: #fffaf5; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; font-weight: 650; cursor: pointer; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1); will-change: transform; }
+    .payment-method-label:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 14px 28px rgba(36, 25, 16, 0.12); border-color: #d89656; }
+    .payment-method-content { display: flex; align-items: center; gap: 6px; }
     .payment-method-label input { accent-color: var(--green); }
+    .payment-method-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 16px; flex-shrink: 0; }
+    .payment-method-icon svg { width: 100%; height: 100%; display: block; }
     .customer-fields { display: grid; gap: 8px; margin: 10px 0 14px; }
     .customer-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .customer-input { width: 100%; min-height: 33px; padding: 6px 8px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; }
@@ -376,10 +380,38 @@
               <select class="table-select" id="table-select" aria-label="Choisir votre table"></select>
               <div class="cart-items" id="cart-items"></div>
               <div class="payment-methods">
-                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="cash" checked> Espèces</label>
-                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="om"> Orange Money</label>
-                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="wave"> Wave</label>
-                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="card"> Carte bancaire</label>
+                <label class="payment-method-label">
+                  <span class="payment-method-content">
+                    <input type="radio" name="paymentMethod" value="cash" checked> Espèces
+                  </span>
+                  <span class="payment-method-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+                  </span>
+                </label>
+                <label class="payment-method-label">
+                  <span class="payment-method-content">
+                    <input type="radio" name="paymentMethod" value="om"> Orange Money
+                  </span>
+                  <span class="payment-method-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="#FF6600"/><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" fill="#FFF"/></svg>
+                  </span>
+                </label>
+                <label class="payment-method-label">
+                  <span class="payment-method-content">
+                    <input type="radio" name="paymentMethod" value="wave"> Wave
+                  </span>
+                  <span class="payment-method-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#11b3e5" stroke-width="2.5"><path d="M2 12c3-4 5-4 8 0s5 4 8 0" stroke-linecap="round"/><path d="M2 16c3-4 5-4 8 0s5 4 8 0" stroke-linecap="round"/></svg>
+                  </span>
+                </label>
+                <label class="payment-method-label">
+                  <span class="payment-method-content">
+                    <input type="radio" name="paymentMethod" value="card"> Carte bancaire
+                  </span>
+                  <span class="payment-method-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                  </span>
+                </label>
               </div>
               <div class="customer-fields">
                 <div class="customer-field-row">
@@ -394,7 +426,7 @@
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
               <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
               <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="true">→</span></button>
-              <p class="cart-footnote">Le règlement en ligne est sécurisé par CinetPay.</p>
+              <p class="cart-footnote">Le règlement en ligne est sécurisé par Unitec Pay.</p>
             </aside>
           </div>
         </section>
