@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#171615">
   <title>Le Restaurant</title>
-  <link rel="icon" type="image/jpeg" href="logo.jpg">
+  <link rel="icon" type="image/jpeg" href="logo.jpeg">
+  <link rel="manifest" href="site.webmanifest">
   <style nonce="__CSP_NONCE__"> 
     :root {
       --ink: #211b17;
@@ -147,7 +148,13 @@
     .quantity { display: flex; gap: 8px; align-items: center; }
     .quantity button { display: grid; width: 24px; height: 24px; place-items: center; color: var(--green-dark); background: #fff1e2; border: 0; border-radius: 6px; font-size: 14px; }
     .quantity span { min-width: 10px; font-size: 10px; font-weight: 700; text-align: center; }
-    .note-field { width: 100%; min-height: 54px; resize: vertical; padding: 9px 10px; margin-top: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; }
+    .payment-methods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 10px; }
+    .payment-method-label { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #fffaf5; border: 1px solid var(--line); border-radius: 7px; font-size: 10px; font-weight: 650; cursor: pointer; }
+    .payment-method-label input { accent-color: var(--green); }
+    .customer-fields { display: grid; gap: 8px; margin: 10px 0 14px; }
+    .customer-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .customer-input { width: 100%; min-height: 33px; padding: 6px 8px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; }
+    .note-field { width: 100%; min-height: 54px; resize: vertical; padding: 9px 10px; margin-top: 5px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; }
     .note-field::placeholder { color: #a4a69e; }
     .cart-total { display: flex; justify-content: space-between; padding: 14px 0; margin-top: 9px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 750; }
     .cart-submit { width: 100%; }
@@ -186,6 +193,9 @@
     .status.prete { color: #96470f; background: #ffe5c9; }
     .status.servie { color: #64605c; background: #f1efed; }
     .status.annulee { color: #a84c40; background: #faeae7; }
+    .status.paid { color: #216839; background: #e3f2e8; margin-left: 6px; }
+    .status.pending { color: #94500f; background: #fff0dc; margin-left: 6px; }
+    .status.failed { color: #a84c40; background: #faeae7; margin-left: 6px; }
     .empty-state { padding: 34px 14px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
     .empty-state .empty-icon { font-size: 30px; }
     .popular-list { display: grid; gap: 16px; }
@@ -364,10 +374,26 @@
               <label class="sr-only" for="table-select">Votre table</label>
               <select class="table-select" id="table-select" aria-label="Choisir votre table"></select>
               <div class="cart-items" id="cart-items"></div>
+              <div class="payment-methods">
+                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="cash" checked> Espèces</label>
+                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="om"> Orange Money</label>
+                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="wave"> Wave</label>
+                <label class="payment-method-label"><input type="radio" name="paymentMethod" value="card"> Carte bancaire</label>
+              </div>
+              <div class="customer-fields">
+                <div class="customer-field-row">
+                  <input type="text" class="customer-input" id="customer-firstname" placeholder="Prénom" required>
+                  <input type="text" class="customer-input" id="customer-lastname" placeholder="Nom" required>
+                </div>
+                <div class="customer-field-row">
+                  <input type="email" class="customer-input" id="customer-email" placeholder="Email" required>
+                  <input type="tel" class="customer-input" id="customer-phone" placeholder="Téléphone (ex: 771234567)" required>
+                </div>
+              </div>
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
               <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
               <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="true">→</span></button>
-              <p class="cart-footnote">Le règlement s’effectue directement auprès de l’équipe.</p>
+              <p class="cart-footnote">Le règlement en ligne est sécurisé par CinetPay.</p>
             </aside>
           </div>
         </section>
@@ -395,7 +421,7 @@
             <div class="panel"><div class="panel-heading"><div><h2>Tables 1 à 100</h2><p>Générez et imprimez le QR code de chaque table.</p></div></div><div id="manage-tables" style="margin-top:14px"></div></div>
           </div>
           <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Inscriptions en attente</h2><p>Validez chaque demande et choisissez son rôle avant d’autoriser la connexion.</p></div></div><div class="pending-signup-list" id="pending-signup-list" aria-live="polite"></div></div>
-          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Créez les identifiants des cuisiniers et des serveurs.</p></div></div><p class="staff-help">Vous pouvez créer directement un compte ou valider une inscription en attente. Seuls les comptes activés par l’administrateur peuvent se connecter à l’espace équipe.</p><p>< href="admin-login">Connexion admin</a></p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse e-mail</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><div class="field"><label for="staff-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="staff-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="staff-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" type="submit">＋ Créer le compte</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
+          <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Créez les identifiants des cuisiniers et des serveurs.</p></div></div><p class="staff-help">Vous pouvez créer directement un compte ou valider une inscription en attente. Seuls les comptes activés par l’administrateur peuvent se connecter à l’espace équipe.</p><p><a href="admin-login.html">Connexion admin</a></p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse e-mail</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><div class="field"><label for="staff-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="staff-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="staff-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" type="submit">＋ Créer le compte</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
         </section>
       </div>
     </main>
@@ -405,6 +431,14 @@
   <div id="toast-root" aria-live="polite"></div>
 
   <script nonce="__CSP_NONCE__">
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js')
+          .then(reg => console.log('Service Worker enregistré avec succès:', reg.scope))
+          .catch(err => console.error('Échec de l’enregistrement du Service Worker:', err));
+      });
+    }
+
     const publicUrlStorageKey = "le-bon-gout-public-url";
     const trackingStorageKey = "le-bon-gout-order-tracking";
     let state = { dishes: [], tables: [], orders: [], staff: [], pendingStaffSignups: [], trackedOrders: [], trackingTokens: [], trackingError: "", publicUrl: "", csrfToken: "", user: null, adminSignupAvailable: false, orderingAvailable: false };
@@ -441,7 +475,7 @@
     const roleLabels = { admin: "Administrateur", kitchen: "Cuisine", service: "Service en salle" };
     const money = value => new Intl.NumberFormat("fr-FR").format(value) + " FCFA";
     const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
-    const API_BASE="https://sunu-restaurant-1.onrender.com";
+    const API_BASE="";
     async function apiRequest(path, options = {}) {
       if (window.location.protocol === "file:") {
         throw new Error("Lancez l’application avec npm start, puis ouvrez http://localhost:3000.");
@@ -532,7 +566,11 @@
             servie: "Commande servie. Bon appétit !"
           };
           const items = order.items.map(item => `${item.quantity}× ${escapeHtml(item.name)}`).join(" · ");
-          return `<article class="tracking-card"><div class="tracking-card-top"><div class="tracking-order-number">Commande #${escapeHtml(order.number)}</div><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></div><div class="tracking-order-meta">${escapeHtml(order.tableName)} · passée à ${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div><div class="tracking-items">${items}</div><p class="tracking-message">${escapeHtml(descriptions[order.status] || "Statut de commande mis à jour.")}</p><div class="tracking-updated">Dernière mise à jour : ${new Date(order.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></article>`;
+          const paymentStatusLabels = { pending: "Paiement en attente", paid: "Payé", failed: "Paiement échoué" };
+          const paymentMethodLabels = { cash: "Espèces", om: "Orange Money", wave: "Wave", card: "Carte bancaire" };
+          const payStatus = order.paymentStatus || "pending";
+          const payMethod = order.paymentMethod || "cash";
+          return `<article class="tracking-card"><div class="tracking-card-top"><div class="tracking-order-number">Commande #${escapeHtml(order.number)}</div><div><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span><span class="status ${escapeHtml(payStatus)}">${escapeHtml(paymentStatusLabels[payStatus] || payStatus)} (${escapeHtml(paymentMethodLabels[payMethod] || payMethod)})</span></div></div><div class="tracking-order-meta">${escapeHtml(order.tableName)} · passée à ${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div><div class="tracking-items">${items}</div><p class="tracking-message">${escapeHtml(descriptions[order.status] || "Statut de commande mis à jour.")}</p><div class="tracking-updated">Dernière mise à jour : ${new Date(order.updatedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></article>`;
         }).join("")
         : `<div class="empty-state">${escapeHtml(state.trackingError || "Chargement de vos commandes…")}</div>`;
     }
@@ -807,17 +845,37 @@
         return;
       }
       const table = state.tables.find(item => item.id === document.getElementById("table-select").value);
+      const paymentMethodRadio = document.querySelector('input[name="paymentMethod"]:checked');
+      const paymentMethod = paymentMethodRadio ? paymentMethodRadio.value : "cash";
+      const firstName = document.getElementById("customer-firstname").value.trim();
+      const lastName = document.getElementById("customer-lastname").value.trim();
+      const email = document.getElementById("customer-email").value.trim();
+      const phone = document.getElementById("customer-phone").value.trim();
+
+      if (!firstName || !lastName || !email || !phone) {
+        showToast("Veuillez remplir tous les champs d'informations de contact client.");
+        return;
+      }
+
       const button = document.getElementById("submit-order");
       button.disabled = true;
       try {
-        const result = await apiRequest("/api/orders", {
+        const result = await apiRequest("/api/payments/initiate", {
           method: "POST",
           body: JSON.stringify({
             tableId: table.id,
             items: lines.map(({ dish, quantity }) => ({ dishId: dish.id, quantity })),
-            note: document.getElementById("order-note").value.trim()
+            note: document.getElementById("order-note").value.trim(),
+            paymentMethod,
+            customer: { firstName, lastName, email, phone }
           })
         });
+
+        if (result.paymentUrl) {
+          window.location.href = result.paymentUrl;
+          return;
+        }
+
         const trackingSaved = rememberTrackingToken(result.trackingToken);
         state.trackedOrders = [{
           number: result.number,
@@ -825,6 +883,8 @@
           createdAt: result.createdAt,
           updatedAt: result.createdAt,
           status: "nouvelle",
+          paymentMethod: paymentMethod,
+          paymentStatus: result.paymentStatus || "pending",
           items: lines.map(({ dish, quantity }) => ({ name: dish.name, quantity }))
         }, ...state.trackedOrders.filter(order => order.number !== result.number)].slice(0, 20);
         state.trackingError = "";
@@ -841,7 +901,7 @@
       }
     }
     function openLoginForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous avec votre adresse e-mail et votre mot de passe. Aucun code de confirmation n’est demandé à la connexion.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" style="width:100%" type="submit">Se connecter</button></form>${state.adminSignupAvailable ? '<button class="button secondary" style="width:100%;margin-top:9px" id="create-admin-account">Créer le compte administrateur</button>' : '<button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">S’inscrire dans l’équipe</button>'}<p id="staff-access-notice" hidden></p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous avec votre adresse e-mail et votre mot de passe. Aucun code de confirmation n’est demandé à la connexion.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left;display:flex;align-items:center;gap:8px;"><input type="checkbox" id="login-remember" style="min-height:auto;width:auto;"><label for="login-remember" style="margin:0;cursor:pointer;">Se souvenir de moi</label></div><button class="button" style="width:100%" type="submit">Se connecter</button></form>${state.adminSignupAvailable ? '<button class="button secondary" style="width:100%;margin-top:9px" id="create-admin-account">Créer le compte administrateur</button>' : '<button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">S’inscrire dans l’équipe</button>'}<p id="staff-access-notice" hidden></p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
       document.getElementById("login-email").focus();
     }
     function openAdminSignupForm() {
@@ -904,12 +964,15 @@
     async function login(form) {
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true;
+      const rememberCheckbox = document.getElementById("login-remember");
+      const remember = rememberCheckbox ? rememberCheckbox.checked : false;
       try {
         const user = await apiRequest("/api/login", {
           method: "POST",
           body: JSON.stringify({
             email: document.getElementById("login-email").value.trim(),
-            password: document.getElementById("login-password").value
+            password: document.getElementById("login-password").value,
+            remember
           })
         });
         state.user = user.user;

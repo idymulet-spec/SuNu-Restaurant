@@ -29,18 +29,26 @@ const staffSignupAttempts = new Map();
 const orderAttempts = new Map();
 const trackingAttempts = new Map();
 const qrAttempts = new Map();
+const paymentAttempts = new Map();
+
+const CINETPAY_API_KEY = process.env.CINETPAY_API_KEY;
+const CINETPAY_SITE_ID = process.env.CINETPAY_SITE_ID;
+const SITE_URL = process.env.SITE_URL;
+const SERVER_URL = process.env.SERVER_URL;
+
 const cleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [token, session] of sessions) {
     if (session.expiresAt <= now) sessions.delete(token);
   }
-  for (const attempts of [loginAttempts, adminSignupAttempts, staffSignupAttempts, orderAttempts, trackingAttempts, qrAttempts]) {
+  for (const attempts of [loginAttempts, adminSignupAttempts, staffSignupAttempts, orderAttempts, trackingAttempts, qrAttempts, paymentAttempts]) {
     for (const [address, entry] of attempts) {
       if (entry.resetAt <= now) attempts.delete(address);
     }
   }
 }, 15 * 60 * 1000);
 cleanupTimer.unref();
+
 const roleDefinitions = [
   ["ADMIN_EMAIL", "ADMIN_PASSWORD", "admin"],
   ["KITCHEN_EMAIL", "KITCHEN_PASSWORD", "kitchen"],
@@ -48,6 +56,8 @@ const roleDefinitions = [
 ];
 const categories = new Set(["Nos plats", "Entrées", "Accompagnements", "Boissons", "Desserts"]);
 const validStatuses = new Set(["nouvelle", "preparation", "prete", "servie"]);
+const validPaymentMethods = new Set(["cash", "om", "wave", "card"]);
+const validPaymentStatuses = new Set(["pending", "paid", "failed"]);
 const transitions = {
   admin: { nouvelle: "preparation", preparation: "prete", prete: "servie" },
   kitchen: { nouvelle: "preparation", preparation: "prete" },
@@ -78,7 +88,11 @@ database.exec(`
     role TEXT NOT NULL CHECK (role IN ('admin', 'kitchen', 'service')),
     active INTEGER NOT NULL CHECK (active IN (0, 1)) DEFAULT 1
   );
-}
+  CREATE TABLE IF NOT EXISTS persistent_logins (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS pending_staff_signups (
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,
@@ -109,7 +123,9 @@ database.exec(`
     created_at INTEGER NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('nouvelle', 'preparation', 'prete', 'servie')),
     total INTEGER NOT NULL CHECK (total >= 0),
-    note TEXT NOT NULL DEFAULT ''
+    note TEXT NOT NULL DEFAULT '',
+    payment_method TEXT NOT NULL DEFAULT 'cash',
+    payment_status TEXT NOT NULL DEFAULT 'pending'
   );
   CREATE TABLE IF NOT EXISTS order_tracking_tokens (
     order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
@@ -133,11 +149,20 @@ database.exec(`
     role TEXT NOT NULL
   );
 `);
-const columns = database.prepare("PRAGMA table_info(users)").all();
-    const hasActive = columns.some(c => c.name === 'active');
-    if (!hasActive) {
-    database.exec("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1");
-    }
+
+const userColumns = database.prepare("PRAGMA table_info(users)").all();
+if (!userColumns.some(c => c.name === 'active')) {
+  database.exec("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1");
+}
+
+const orderColumns = database.prepare("PRAGMA table_info(orders)").all();
+if (!orderColumns.some(c => c.name === 'payment_method')) {
+  database.exec("ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash'");
+}
+if (!orderColumns.some(c => c.name === 'payment_status')) {
+  database.exec("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'pending'");
+}
+
 database.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_single_admin ON users (role) WHERE role = 'admin'");
 
 if (database.prepare("SELECT COUNT(*) AS count FROM dishes").get().count === 0) {
@@ -225,29 +250,47 @@ app.use((req, res, next) => {
   next();
 });
 
-function sessionCookieOptions(clear = false) {
+function sessionCookieOptions(maxAge, clear = false) {
   return {
     httpOnly: true,
     secure: production,
     sameSite: "strict",
     path: "/",
-    ...(clear ? {} : { maxAge: 8 * 60 * 60 * 1000 })
+    ...(clear ? {} : { maxAge })
   };
 }
 
-function getSession(req, res, create = false) {
+function getSession(req, res, create = false, maxAge = 8 * 60 * 60 * 1000) {
   const token = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
   let session = token ? sessions.get(token) : null;
+
   if (session && session.expiresAt <= Date.now()) {
     sessions.delete(token);
     session = null;
   }
+
+  if (!session && token) {
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const persistent = database.prepare("SELECT user_id, expires_at FROM persistent_logins WHERE token_hash = ?").get(tokenHash);
+    if (persistent && persistent.expires_at > Date.now()) {
+      session = {
+        userId: persistent.user_id,
+        csrf: randomBytes(32).toString("base64url"),
+        expiresAt: persistent.expires_at
+      };
+      sessions.set(token, session);
+    } else if (persistent) {
+      database.prepare("DELETE FROM persistent_logins WHERE token_hash = ?").run(tokenHash);
+    }
+  }
+
   if (!session && create) {
     const newToken = randomBytes(32).toString("base64url");
-    session = { csrf: randomBytes(32).toString("base64url"), expiresAt: Date.now() + 8 * 60 * 60 * 1000 };
+    session = { csrf: randomBytes(32).toString("base64url"), expiresAt: Date.now() + maxAge };
     sessions.set(newToken, session);
-    res.cookie("bg_session", newToken, sessionCookieOptions());
+    res.cookie("bg_session", newToken, sessionCookieOptions(maxAge));
   }
+
   if (session?.userId) {
     session.user = database.prepare("SELECT id, email, role FROM users WHERE id = ?").get(session.userId);
   }
@@ -277,17 +320,28 @@ function requireRole(...roles) {
   };
 }
 
-function createAuthenticatedSession(req, res, user) {
+function createAuthenticatedSession(req, res, user, remember = false, maxAge = remember ? 30 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000) {
   const previousToken = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
-  if (previousToken) sessions.delete(previousToken);
+  if (previousToken) {
+    sessions.delete(previousToken);
+    database.prepare("DELETE FROM persistent_logins WHERE token_hash = ?").run(createHash("sha256").update(previousToken).digest("hex"));
+  }
   const csrfToken = randomBytes(32).toString("base64url");
   const token = randomBytes(32).toString("base64url");
+  const expiresAt = Date.now() + maxAge;
+
   sessions.set(token, {
     userId: user.id,
     csrf: csrfToken,
-    expiresAt: Date.now() + 8 * 60 * 60 * 1000
+    expiresAt
   });
-  res.cookie("bg_session", token, sessionCookieOptions());
+
+  if (remember) {
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    database.prepare("INSERT OR REPLACE INTO persistent_logins (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(tokenHash, user.id, expiresAt);
+  }
+
+  res.cookie("bg_session", token, sessionCookieOptions(maxAge));
   return csrfToken;
 }
 
@@ -324,9 +378,188 @@ function orderWithItems(order) {
     status: order.status,
     total: order.total,
     note: order.note,
+    paymentMethod: order.payment_method,
+    paymentStatus: order.payment_status,
     items: database.prepare("SELECT dish_id AS id, name, emoji, quantity, unit_price AS price FROM order_items WHERE order_id = ?").all(order.id)
   };
 }
+
+app.post("/api/payments/initiate", requireCsrf, rateLimit(paymentAttempts, 15, 60 * 1000), async (req, res) => {
+  try {
+    const { tableId, items, note = "", paymentMethod, customer } = req.body;
+
+    if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
+      return res.status(400).json({ error: "Données de commande invalides." });
+    }
+    if (!/^T(?:0[1-9]|[1-9]\d|100)$/.test(tableId)) return res.status(400).json({ error: "Choisissez une table numérotée de 1 à 100." });
+    if (!validPaymentMethods.has(paymentMethod)) {
+      return res.status(400).json({ error: "Méthode de paiement invalide." });
+    }
+    if (!customer || !requireText(customer.firstName, 50) || !requireText(customer.lastName, 50) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email || "") || !requireText(customer.phone, 30)) {
+      return res.status(400).json({ error: "Informations de contact client invalides ou incomplètes." });
+    }
+
+    const table = database.prepare("SELECT id, name FROM restaurant_tables WHERE id = ?").get(tableId);
+    if (!table) return res.status(400).json({ error: "Table inconnue." });
+
+    const quantities = new Map();
+    for (const item of items) {
+      if (!item || !requireText(item.dishId, 80) || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
+        return res.status(400).json({ error: "Article ou quantité invalide." });
+      }
+      quantities.set(item.dishId, (quantities.get(item.dishId) || 0) + item.quantity);
+    }
+    if ([...quantities.values()].some(quantity => quantity > 20)) return res.status(400).json({ error: "Quantité maximale dépassée." });
+
+    const selectedDishes = [...quantities].map(([id, quantity]) => {
+      const dish = database.prepare("SELECT id, name, emoji, price FROM dishes WHERE id = ? AND available = 1").get(id);
+      return dish ? { ...dish, quantity } : null;
+    });
+    if (selectedDishes.some(dish => !dish)) return res.status(400).json({ error: "Un plat est indisponible. Actualisez le menu." });
+
+    const total = selectedDishes.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    if (!Number.isSafeInteger(total) || total <= 0) return res.status(400).json({ error: "Montant de commande invalide." });
+
+    const orderId = randomUUID();
+    const trackingToken = randomBytes(32).toString("hex");
+    const trackingTokenHash = createHash("sha256").update(trackingToken).digest("hex");
+    const createdAt = Date.now();
+
+    let paymentStatus = paymentMethod === "cash" ? "pending" : "pending";
+
+    const transaction = database.transaction(() => {
+      const nextOrderRow = database.prepare("SELECT value FROM metadata WHERE key = 'next_order'").get();
+      const nextOrder = nextOrderRow ? nextOrderRow.value : 1;
+      const number = String(nextOrder).padStart(3, "0");
+
+      database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
+      database.prepare(`
+        INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, payment_method, payment_status)
+        VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?)
+      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), paymentMethod, paymentStatus);
+
+      const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
+      for (const item of selectedDishes) {
+        insertItem.run(orderId, item.id, item.name, item.emoji, item.quantity, item.price);
+      }
+
+      database.prepare("INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES (?, ?)").run(orderId, trackingTokenHash);
+      database.prepare("INSERT INTO order_status_history (order_id, status, changed_at, role) VALUES (?, 'nouvelle', ?, 'client')").run(orderId, createdAt);
+      return number;
+    });
+
+    const number = transaction();
+
+    if (paymentMethod === "cash") {
+      return res.status(201).json({
+        id: orderId,
+        number,
+        tableName: table.name,
+        total,
+        createdAt,
+        trackingToken,
+        paymentStatus: "pending"
+      });
+    }
+
+    if (total < 100 || total % 5 !== 0) {
+      return res.status(400).json({ error: "Le montant de la commande doit être d'au moins 100 FCFA et un multiple de 5 pour CinetPay." });
+    }
+
+    let channels = "ALL";
+    if (paymentMethod === "om") channels = "OM";
+    else if (paymentMethod === "wave") channels = "WAVE";
+    else if (paymentMethod === "card") channels = "CARD";
+
+    const cinetpayPayload = {
+      apikey: CINETPAY_API_KEY,
+      site_id: CINETPAY_SITE_ID,
+      transaction_id: orderId,
+      amount: total,
+      currency: "XOF",
+      description: `Commande #${number} - Le Bon Goût`,
+      notify_url: (SERVER_URL || `${req.protocol}://${req.get("host")}`) + "/api/payments/cinetpay-notify",
+      return_url: (SITE_URL || `${req.protocol}://${req.get("host")}`) + "/?tracking=" + trackingToken,
+      channels,
+      lang: "fr",
+      customer_name: customer.lastName,
+      customer_surname: customer.firstName,
+      customer_email: customer.email,
+      customer_phone_number: customer.phone,
+      customer_address: "Dakar",
+      customer_city: "Dakar",
+      customer_country: "SN",
+      customer_state: "SN",
+      customer_zip_code: "10000"
+    };
+
+    const cinetpayRes = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cinetpayPayload)
+    });
+
+    const cinetpayData = await cinetpayRes.json();
+
+    if (cinetpayData.code !== "201" || !cinetpayData.data?.payment_url) {
+      console.error("Erreur CinetPay initiation:", cinetpayData);
+      return res.status(502).json({ error: "Impossible d'initialiser le paiement en ligne. Veuillez réessayer." });
+    }
+
+    res.status(201).json({
+      id: orderId,
+      number,
+      tableName: table.name,
+      total,
+      createdAt,
+      trackingToken,
+      paymentUrl: cinetpayData.data.payment_url,
+      paymentStatus: "pending"
+    });
+  } catch (e) {
+    console.error("Erreur dans /api/payments/initiate:", e);
+    res.status(500).json({ error: "Erreur serveur lors de l'initiation du paiement." });
+  }
+});
+
+app.post("/api/payments/cinetpay-notify", express.urlencoded({ extended: true }), async (req, res) => {
+  try {
+    const cpm_trans_id = (req.body && req.body.cpm_trans_id) || (req.query && req.query.cpm_trans_id);
+    if (!cpm_trans_id) {
+      return res.status(400).send("Requête invalide");
+    }
+
+    const verification = await fetch("https://api-checkout.cinetpay.com/v2/payment/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        apikey: CINETPAY_API_KEY,
+        site_id: CINETPAY_SITE_ID,
+        transaction_id: cpm_trans_id
+      })
+    });
+
+    const data = await verification.json();
+
+    if (data.code === "00" && data.data && data.data.status === "ACCEPTED") {
+      const order = database.prepare("SELECT id, total FROM orders WHERE id = ?").get(cpm_trans_id);
+      if (order && Number(data.data.amount) === Number(order.total)) {
+        database.prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?").run(cpm_trans_id);
+        console.log("Commande payée avec succès via CinetPay :", cpm_trans_id, data.data.amount);
+      } else {
+        console.warn("Montant incohérent ou commande introuvable pour la transaction CinetPay :", cpm_trans_id);
+      }
+    } else {
+      database.prepare("UPDATE orders SET payment_status = 'failed' WHERE id = ?").run(cpm_trans_id);
+      console.log("Paiement non abouti / échoué :", cpm_trans_id, data.message);
+    }
+
+    res.send("OK");
+  } catch (e) {
+    console.error("Erreur dans /api/payments/cinetpay-notify:", e);
+    res.status(500).send("Erreur");
+  }
+});
 
 app.get("/api/session", (req, res) => {
   const session = getSession(req, res, true);
@@ -412,7 +645,7 @@ app.post("/api/setup/admin", requireCsrf, rateLimit(adminSignupAttempts, 5, 15 *
       return true;
     }).immediate();
     if (!created) return res.status(409).json({ error: "Le compte administrateur existe déjà. Connectez-vous." });
-    const csrfToken = createAuthenticatedSession(req, res, user);
+    const csrfToken = createAuthenticatedSession(req, res, user, false);
     res.status(201).json({ csrfToken, user: { email: user.email, role: user.role } });
   } catch (error) {
     if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
@@ -426,6 +659,7 @@ app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000),
   try {
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
+    const remember = Boolean(req.body.remember);
     const user = database.prepare("SELECT id, email, password_salt, password_hash, role FROM users WHERE email = ?").get(email);
     const salt = user ? Buffer.from(user.password_salt, "hex") : Buffer.alloc(16);
     const expected = user ? Buffer.from(user.password_hash, "hex") : Buffer.alloc(64);
@@ -433,7 +667,7 @@ app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000),
     if (!user || candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
       return res.status(401).json({ error: "Adresse courriel ou mot de passe incorrect." });
     }
-    const csrfToken = createAuthenticatedSession(req, res, user);
+    const csrfToken = createAuthenticatedSession(req, res, user, remember);
     res.json({ csrfToken, user: { email: user.email, role: user.role } });
   } catch (error) {
     next(error);
@@ -442,8 +676,11 @@ app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000),
 
 app.post("/api/logout", requireCsrf, (req, res) => {
   const token = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
-  if (token) sessions.delete(token);
-  res.clearCookie("bg_session", sessionCookieOptions(true));
+  if (token) {
+    sessions.delete(token);
+    database.prepare("DELETE FROM persistent_logins WHERE token_hash = ?").run(createHash("sha256").update(token).digest("hex"));
+  }
+  res.clearCookie("bg_session", sessionCookieOptions(0, true));
   res.status(204).end();
 });
 
@@ -458,11 +695,14 @@ app.get("/api/orders", requireRole("admin", "kitchen", "service"), (req, res) =>
 });
 
 app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 30, 60 * 1000), (req, res) => {
-  const { tableId, items, note = "" } = req.body;
+  const { tableId, items, note = "", paymentMethod = "cash", paymentStatus = "pending" } = req.body;
   if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
     return res.status(400).json({ error: "Données de commande invalides." });
   }
   if (!/^T(?:0[1-9]|[1-9]\d|100)$/.test(tableId)) return res.status(400).json({ error: "Choisissez une table numérotée de 1 à 100." });
+  if (!validPaymentMethods.has(paymentMethod)) return res.status(400).json({ error: "Méthode de paiement invalide." });
+  if (!validPaymentStatuses.has(paymentStatus)) return res.status(400).json({ error: "Statut de paiement invalide." });
+
   const table = database.prepare("SELECT id, name FROM restaurant_tables WHERE id = ?").get(tableId);
   if (!table) return res.status(400).json({ error: "Table inconnue." });
   const quantities = new Map();
@@ -485,10 +725,14 @@ app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 30, 60 * 1000), (r
   const trackingTokenHash = createHash("sha256").update(trackingToken).digest("hex");
   const createdAt = Date.now();
   const transaction = database.transaction(() => {
-    const nextOrder = database.prepare("SELECT value FROM metadata WHERE key = 'next_order'").get().value;
+    const nextOrderRow = database.prepare("SELECT value FROM metadata WHERE key = 'next_order'").get();
+    const nextOrder = nextOrderRow ? nextOrderRow.value : 1;
     const number = String(nextOrder).padStart(3, "0");
     database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
-    database.prepare("INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note) VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?)").run(orderId, number, table.id, table.name, createdAt, total, note.trim());
+    database.prepare(`
+      INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, payment_method, payment_status)
+      VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?)
+    `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), paymentMethod, paymentStatus);
     const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
     for (const item of selectedDishes) insertItem.run(orderId, item.id, item.name, item.emoji, item.quantity, item.price);
     database.prepare("INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES (?, ?)").run(orderId, trackingTokenHash);
@@ -496,14 +740,14 @@ app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 30, 60 * 1000), (r
     return number;
   });
   const number = transaction();
-  res.status(201).json({ id: orderId, number, tableName: table.name, total, createdAt, trackingToken });
+  res.status(201).json({ id: orderId, number, tableName: table.name, total, createdAt, trackingToken, paymentMethod, paymentStatus });
 });
 
 app.get("/api/customer/orders/:token", rateLimit(trackingAttempts, 600, 60 * 1000), (req, res) => {
   if (!/^[a-f0-9]{64}$/.test(req.params.token)) return res.status(404).json({ error: "Suivi de commande introuvable." });
   const tokenHash = createHash("sha256").update(req.params.token).digest("hex");
   const order = database.prepare(`
-    SELECT o.id, o.number, o.table_name, o.created_at, o.status,
+    SELECT o.id, o.number, o.table_name, o.created_at, o.status, o.payment_method, o.payment_status,
       COALESCE((SELECT MAX(changed_at) FROM order_status_history WHERE order_id = o.id), o.created_at) AS updated_at
     FROM order_tracking_tokens t
     JOIN orders o ON o.id = t.order_id
@@ -517,6 +761,8 @@ app.get("/api/customer/orders/:token", rateLimit(trackingAttempts, 600, 60 * 100
     createdAt: order.created_at,
     updatedAt: order.updated_at,
     status: order.status,
+    paymentMethod: order.payment_method,
+    paymentStatus: order.payment_status,
     items
   });
 });
