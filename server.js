@@ -694,55 +694,6 @@ app.get("/api/orders", requireRole("admin", "kitchen", "service"), (req, res) =>
   res.json(query.all().map(orderWithItems));
 });
 
-app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 30, 60 * 1000), (req, res) => {
-  const { tableId, items, note = "", paymentMethod = "cash", paymentStatus = "pending" } = req.body;
-  if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
-    return res.status(400).json({ error: "Données de commande invalides." });
-  }
-  if (!/^T(?:0[1-9]|[1-9]\d|100)$/.test(tableId)) return res.status(400).json({ error: "Choisissez une table numérotée de 1 à 100." });
-  if (!validPaymentMethods.has(paymentMethod)) return res.status(400).json({ error: "Méthode de paiement invalide." });
-  if (!validPaymentStatuses.has(paymentStatus)) return res.status(400).json({ error: "Statut de paiement invalide." });
-
-  const table = database.prepare("SELECT id, name FROM restaurant_tables WHERE id = ?").get(tableId);
-  if (!table) return res.status(400).json({ error: "Table inconnue." });
-  const quantities = new Map();
-  for (const item of items) {
-    if (!item || !requireText(item.dishId, 80) || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
-      return res.status(400).json({ error: "Article ou quantité invalide." });
-    }
-    quantities.set(item.dishId, (quantities.get(item.dishId) || 0) + item.quantity);
-  }
-  if ([...quantities.values()].some(quantity => quantity > 20)) return res.status(400).json({ error: "Quantité maximale dépassée." });
-  const selectedDishes = [...quantities].map(([id, quantity]) => {
-    const dish = database.prepare("SELECT id, name, emoji, price FROM dishes WHERE id = ? AND available = 1").get(id);
-    return dish ? { ...dish, quantity } : null;
-  });
-  if (selectedDishes.some(dish => !dish)) return res.status(400).json({ error: "Un plat est indisponible. Actualisez le menu." });
-  const total = selectedDishes.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  if (!Number.isSafeInteger(total)) return res.status(400).json({ error: "Montant de commande invalide." });
-  const orderId = randomUUID();
-  const trackingToken = randomBytes(32).toString("hex");
-  const trackingTokenHash = createHash("sha256").update(trackingToken).digest("hex");
-  const createdAt = Date.now();
-  const transaction = database.transaction(() => {
-    const nextOrderRow = database.prepare("SELECT value FROM metadata WHERE key = 'next_order'").get();
-    const nextOrder = nextOrderRow ? nextOrderRow.value : 1;
-    const number = String(nextOrder).padStart(3, "0");
-    database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
-    database.prepare(`
-      INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, payment_method, payment_status)
-      VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?)
-    `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), paymentMethod, paymentStatus);
-    const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
-    for (const item of selectedDishes) insertItem.run(orderId, item.id, item.name, item.emoji, item.quantity, item.price);
-    database.prepare("INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES (?, ?)").run(orderId, trackingTokenHash);
-    database.prepare("INSERT INTO order_status_history (order_id, status, changed_at, role) VALUES (?, 'nouvelle', ?, 'client')").run(orderId, createdAt);
-    return number;
-  });
-  const number = transaction();
-  res.status(201).json({ id: orderId, number, tableName: table.name, total, createdAt, trackingToken, paymentMethod, paymentStatus });
-});
-
 app.get("/api/customer/orders/:token", rateLimit(trackingAttempts, 600, 60 * 1000), (req, res) => {
   if (!/^[a-f0-9]{64}$/.test(req.params.token)) return res.status(404).json({ error: "Suivi de commande introuvable." });
   const tokenHash = createHash("sha256").update(req.params.token).digest("hex");

@@ -170,6 +170,7 @@
     .panel { padding: 19px; background: #fff; border: 1px solid var(--line); border-radius: 13px; }
     .panel-heading { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 17px; }
     .panel-heading h2 { margin: 0; font-family: Georgia, serif; font-size: 18px; font-weight: 500; }
+    #suiviDesCommandes h2 { font-size: 21px; color: #FFA500; }
     .panel-heading p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
     .customer-tracking { margin-bottom: 22px; }
     .tracking-list { display: grid; gap: 10px; }
@@ -360,7 +361,7 @@
         <section class="page" id="page-menu">
           <div class="page-heading"><div><div class="eyebrow">Le Bon Goût · votre table</div><h1>Menu & commande</h1><p class="subtitle">Choisissez vos plats et envoyez votre commande directement en cuisine, sans compte.</p></div><button class="button secondary small" data-page="client">← Retour à l’accueil</button></div>
           <section class="panel customer-tracking" id="customer-tracking" hidden>
-            <div class="panel-heading"><div><h2>Suivi de mes commandes</h2><p id="customer-tracking-message">Mise à jour automatique, sans compte.</p></div><button class="button secondary small" data-refresh-tracking>Actualiser</button></div>
+            <div class="panel-heading"><div id="suiviDesCommandes"><h2>Suivi des commandes</h2><p id="customer-tracking-message">Mise à jour automatique, sans compte.</p></div><button class="button secondary small" data-refresh-tracking>Actualiser</button></div>
             <div class="tracking-list" id="tracking-list"></div>
           </section>
           <div class="menu-layout">
