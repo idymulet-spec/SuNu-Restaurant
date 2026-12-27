@@ -26,6 +26,7 @@ const sessions = new Map();
 const loginAttempts = new Map();
 const adminSignupAttempts = new Map();
 const staffSignupAttempts = new Map();
+const googleAuthAttempts = new Map();
 const orderAttempts = new Map();
 const trackingAttempts = new Map();
 const qrAttempts = new Map();
@@ -41,7 +42,7 @@ const cleanupTimer = setInterval(() => {
   for (const [token, session] of sessions) {
     if (session.expiresAt <= now) sessions.delete(token);
   }
-  for (const attempts of [loginAttempts, adminSignupAttempts, staffSignupAttempts, orderAttempts, trackingAttempts, qrAttempts, paymentAttempts]) {
+  for (const attempts of [loginAttempts, adminSignupAttempts, staffSignupAttempts, googleAuthAttempts, orderAttempts, trackingAttempts, qrAttempts, paymentAttempts]) {
     for (const [address, entry] of attempts) {
       if (entry.resetAt <= now) attempts.delete(address);
     }
@@ -148,6 +149,15 @@ database.exec(`
     changed_at INTEGER NOT NULL,
     user_id TEXT,
     role TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS contact_submissions (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    surname TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL
   );
 `);
 
@@ -393,6 +403,25 @@ function orderWithItems(order) {
     items: database.prepare("SELECT dish_id AS id, name, emoji, quantity, unit_price AS price FROM order_items WHERE order_id = ?").all(order.id)
   };
 }
+
+app.post("/api/contact", requireCsrf, (req, res) => {
+  const { name, surname, email, phone, text } = req.body;
+  if (!requireText(name, 50) || !requireText(surname, 50) || !requireText(email, 100) || !requireText(phone, 30) || !requireText(text || "N/A", 1000)) {
+    return res.status(400).json({ error: "Champs invalides." });
+  }
+  database.prepare("INSERT INTO contact_submissions (id, name, surname, email, phone, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(randomUUID(), name, surname, email, phone, text || "N/A", Date.now());
+  res.status(201).json({ message: "Reçu." });
+});
+
+app.get("/api/contact/history", requireRole("admin"), (req, res) => {
+  const rows = database.prepare("SELECT * FROM contact_submissions ORDER BY created_at DESC").all();
+  res.json(rows);
+});
+
+app.delete("/api/contact/history", requireRole("admin"), (req, res) => {
+  database.prepare("DELETE FROM contact_submissions").run();
+  res.status(204).end();
+});
 
 app.post("/api/payments/initiate", requireCsrf, rateLimit(paymentAttempts, 15, 60 * 1000), async (req, res) => {
   try {
@@ -744,6 +773,44 @@ app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000),
   }
 });
 
+app.post("/api/auth/google", requireCsrf, rateLimit(googleAuthAttempts, 10, 15 * 60 * 1000), async (req, res, next) => {
+  try {
+    const { credential } = req.body;
+    if (typeof credential !== "string" || !credential.trim()) {
+      return res.status(400).json({ error: "Jeton Google manquant ou invalide." });
+    }
+
+    const tokenInfoRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!tokenInfoRes.ok) {
+      return res.status(401).json({ error: "Jeton Google non valide ou expiré." });
+    }
+    const payload = await tokenInfoRes.json();
+    if (!payload.email || !payload.email_verified) {
+      return res.status(401).json({ error: "Compte Google non vérifié ou email manquant." });
+    }
+
+    const email = payload.email.trim().toLowerCase();
+    let user = database.prepare("SELECT id, email, role FROM users WHERE email = ?").get(email);
+
+    if (!user) {
+      const salt = randomBytes(16);
+      const randomPassword = randomBytes(32).toString("hex");
+      const hash = Buffer.from(await scrypt(randomPassword, salt, 64));
+      const userId = randomUUID();
+      database.prepare(`
+        INSERT INTO users (id, email, password_salt, password_hash, role)
+        VALUES (?, ?, ?, ?, 'service')
+      `).run(userId, email, salt.toString("hex"), hash.toString("hex"));
+      user = { id: userId, email, role: "service" };
+    }
+
+    const csrfToken = createAuthenticatedSession(req, res, user, true, 30 * 24 * 60 * 60 * 1000);
+    res.json({ csrfToken, user: { email: user.email, role: user.role } });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/logout", requireCsrf, (req, res) => {
   const token = (req.headers.cookie || "").split(";").map(part => part.trim()).find(part => part.startsWith("bg_session="))?.slice("bg_session=".length);
   if (token) {
@@ -923,11 +990,8 @@ app.get("/api/qr", rateLimit(qrAttempts, 60, 60 * 1000), async (req, res, next) 
     } catch (error) {
       return res.status(400).json({ error: "Adresse QR invalide." });
     }
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return res.status(400).json({ error: "L’adresse QR doit utiliser http: ou https:." });
-    }
-    if (url.username || url.password) {
-      return res.status(400).json({ error: "L’adresse QR ne doit pas contenir d'authentification." });
+    if (url.protocol !== "https:" || url.username || url.password) {
+      return res.status(400).json({ error: "L’adresse QR doit utiliser HTTPS." });
     }
     const image = await QRCode.toBuffer(url.toString(), { type: "png", width: 240, margin: 1 });
     res.type("png").send(image);
@@ -945,7 +1009,7 @@ app.get("/", async (_req, res, next) => {
       `script-src 'self' 'nonce-${nonce}'`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
-      "connect-src 'self'",
+      "connect-src 'self' https://oauth2.googleapis.com",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
