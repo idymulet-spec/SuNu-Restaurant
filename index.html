@@ -139,7 +139,6 @@
     .cart-badge { display: grid; min-width: 22px; height: 22px; place-items: center; padding: 0 6px; color: var(--green-dark); background: var(--green-pale); border-radius: 20px; font-size: 10px; font-weight: 750; }
     .cart-badge.pulse { animation: badge-pop .32s ease; }
     .table-select { width: 100%; padding: 10px 11px; margin: 14px 0; color: #51463d; background: #fffaf5; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; }
-    .selected-table-badge { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 14px 0; color: #85430f; background: #fff3e3; border: 1px solid #f0d0a8; border-radius: 8px; font-size: 11px; font-weight: 700; }
     .cart-items { display: grid; max-height: 255px; gap: 12px; overflow: auto; }
     .cart-empty { padding: 29px 10px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
     .empty-icon { display: block; margin-bottom: 8px; font-size: 27px; }
@@ -403,7 +402,6 @@
               <div class="cart-heading"><h2>Votre commande</h2><span class="cart-badge" id="cart-count">0</span></div>
               <label class="sr-only" for="table-select">Votre table</label>
               <select class="table-select" id="table-select" aria-label="Choisir votre table"></select>
-              <div id="selected-table-display" class="selected-table-badge" hidden></div>
               <div class="cart-items" id="cart-items"></div>
               <div class="customer-fields">
                 <div class="customer-field-row">
@@ -643,18 +641,7 @@
         state.dishes = bootstrap.dishes;
         state.tables = bootstrap.tables;
         state.orderingAvailable = true;
-
-        const initialTableParam = new URLSearchParams(window.location.search).get("table");
-        if (initialTableParam && state.tables.some(t => t.id === initialTableParam)) {
-          currentPage = "menu";
-          setTimeout(() => {
-            const menuElem = document.getElementById("customer-menu");
-            if (menuElem) menuElem.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 100);
-        } else {
-          currentPage = homePageForCurrentUser();
-        }
-
+        currentPage = initialTable ? "client" : homePageForCurrentUser();
         try {
           const savedUrl = localStorage.getItem(publicUrlStorageKey);
           state.publicUrl = normalizePublicUrl(savedUrl || "");
@@ -664,11 +651,6 @@
         }
         if (state.user) await refreshOrders();
         renderPage();
-        if (initialTableParam && state.tables.some(t => t.id === initialTableParam)) {
-          const select = document.getElementById("table-select");
-          if (select) select.value = initialTableParam;
-          renderCart();
-        }
         if (state.trackingTokens.length) {
           refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
         }
@@ -677,25 +659,11 @@
         state.dishes = fallbackDishes;
         state.tables = fallbackTables;
         state.orderingAvailable = false;
-        const initialTableParam = new URLSearchParams(window.location.search).get("table");
-        if (initialTableParam) {
-          currentPage = "menu";
-          setTimeout(() => {
-            const menuElem = document.getElementById("customer-menu");
-            if (menuElem) menuElem.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 100);
-        } else {
-          currentPage = homePageForCurrentUser();
-        }
+        currentPage = initialTable ? "client" : homePageForCurrentUser();
         const status = document.getElementById("service-status");
         status.textContent = "Le serveur de commande est inaccessible. Le menu reste consultable, mais les commandes exigent le backend Node.js actif sur la même adresse que ce site. Une page statique GitHub Pages seule ne peut pas envoyer de commandes.";
         status.hidden = false;
         renderPage();
-        if (initialTableParam) {
-          const select = document.getElementById("table-select");
-          if (select) select.value = initialTableParam;
-          renderCart();
-        }
       }
     }
     function canAccessPage(page) {
@@ -798,8 +766,7 @@
           <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible pour le moment</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" aria-label="Ajouter ${escapeHtml(dish.name)} au panier" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter au panier" : "Indisponible"}</button></div>
         </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
       const select = document.getElementById("table-select");
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const previous = select.value || urlTableParam;
+      const previous = select.value || initialTable;
       const availableTables = state.tables.filter(table => table.available);
       select.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
       if (availableTables.some(table => table.id === previous)) {
@@ -807,22 +774,6 @@
       } else if (availableTables.length > 0) {
         select.value = availableTables[0].id;
       }
-
-      const selectedTableId = select.value;
-      const selectedTableObj = state.tables.find(t => t.id === selectedTableId);
-      const tableSelectElem = document.getElementById("table-select");
-      const tableDisplayElem = document.getElementById("selected-table-display");
-      if (urlTableParam && selectedTableObj) {
-        if (tableSelectElem) tableSelectElem.hidden = true;
-        if (tableDisplayElem) {
-          tableDisplayElem.textContent = `📍 ${selectedTableObj.name} (Attribuée par QR Code)`;
-          tableDisplayElem.hidden = false;
-        }
-      } else {
-        if (tableSelectElem) tableSelectElem.hidden = false;
-        if (tableDisplayElem) tableDisplayElem.hidden = true;
-      }
-
       renderCart();
     }
     function renderCart(animate = false) {
@@ -837,7 +788,7 @@
       }
       document.getElementById("cart-items").innerHTML = lines.length ? lines.map(({ dish, quantity }) => `
         <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
-        <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !';
+        <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !</div>';
       document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
       const availableTablesCount = state.tables.filter(t => t.available).length;
       document.getElementById("submit-order").disabled = !lines.length || availableTablesCount === 0 || !state.orderingAvailable;
@@ -917,14 +868,13 @@
       return url.toString();
     }
     function renderManagement() {
-      const isAdmin = state.user && state.user.role === "admin";
-      document.getElementById("manage-dishes").innerHTML = state.dishes.map((dish, index) => `<div class="manage-row" style="--stagger:${Math.min(index, 8) * 35}ms"><div class="manage-emoji">${escapeHtml(dish.emoji || "🍽️")}</div><div><div class="manage-name">${escapeHtml(dish.name)}</div><div class="manage-meta">${escapeHtml(dish.category)} · ${money(dish.price)}</div></div><span class="availability ${dish.available ? "on" : "off"}">${dish.available ? "Disponible" : "Indisponible"}</span>${isAdmin ? `<button class="button secondary small" data-toggle-dish="${escapeHtml(dish.id)}">${dish.available ? "Masquer" : "Activer"}</button>` : ""}</div>`).join("");
+      document.getElementById("manage-dishes").innerHTML = state.dishes.map((dish, index) => `<div class="manage-row" style="--stagger:${Math.min(index, 8) * 35}ms"><div class="manage-emoji">${escapeHtml(dish.emoji || "🍽️")}</div><div><div class="manage-name">${escapeHtml(dish.name)}</div><div class="manage-meta">${escapeHtml(dish.category)} · ${money(dish.price)}</div></div><span class="availability ${dish.available ? "on" : "off"}">${dish.available ? "Disponible" : "Indisponible"}</span><button class="button secondary small" data-toggle-dish="${escapeHtml(dish.id)}">${dish.available ? "Masquer" : "Activer"}</button></div>`).join("");
       const urlInput = document.getElementById("public-app-url");
       urlInput.value = state.publicUrl || "";
       document.getElementById("manage-tables").innerHTML = state.tables.length ? state.tables.map((table, index) => {
         const link = tableUrl(table);
         const qr = link ? `<img class="table-qr" src="/api/qr?data=${encodeURIComponent(link)}" alt="QR code de ${escapeHtml(table.name)}">` : '<div class="qr-placeholder">À générer après publication</div>';
-        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability ${table.available ? "on" : "off"}" style="align-self:center;margin-right:6px;">${table.available ? "Disponible" : "Occupée"}</span>${isAdmin ? `<button class="button secondary small" data-toggle-table="${escapeHtml(table.id)}">${table.available ? "Marquer occupée" : "Libérer"}</button>` : ""}<button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
+        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability ${table.available ? "on" : "off"}" style="align-self:center;margin-right:6px;">${table.available ? "Disponible" : "Occupée"}</span><button class="button secondary small" data-toggle-table="${escapeHtml(table.id)}">${table.available ? "Marquer occupée" : "Libérer"}</button><button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
       }).join("") : '<div class="empty-state">Ajoutez une table pour commencer.</div>';
     }
     async function setOrderStatus(orderId, status) {
@@ -953,9 +903,7 @@
       }
       const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
       if (!lines.length) return;
-      
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const selectedTableId = urlTableParam || document.getElementById("table-select").value;
+      const selectedTableId = document.getElementById("table-select").value;
       const table = state.tables.find(item => item.id === selectedTableId);
       if (!table || !table.available) {
         showToast("Cette table n’est pas disponible pour le moment.");
@@ -1368,6 +1316,7 @@
       }
     });
     document.addEventListener("keydown", event => { if (event.key === "Escape") closeModal(); });
+    const initialTable = new URLSearchParams(window.location.search).get("table");
     document.getElementById("current-date").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" }).format(new Date());
     initializeApp();
     setInterval(() => {
