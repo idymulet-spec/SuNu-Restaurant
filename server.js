@@ -114,7 +114,8 @@ database.exec(`
   CREATE TABLE IF NOT EXISTS restaurant_tables (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
-    available INTEGER NOT NULL CHECK (available IN (0, 1)) DEFAULT 1
+    available INTEGER NOT NULL CHECK (available IN (0, 1)) DEFAULT 1,
+    status TEXT NOT NULL CHECK (status IN ('available', 'occupied')) DEFAULT 'available'
   );
   CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS orders (
@@ -170,6 +171,9 @@ const tableColumns = database.prepare("PRAGMA table_info(restaurant_tables)").al
 if (!tableColumns.some(c => c.name === 'available')) {
   database.exec("ALTER TABLE restaurant_tables ADD COLUMN available INTEGER NOT NULL DEFAULT 1");
 }
+if (!tableColumns.some(c => c.name === 'status')) {
+  database.exec("ALTER TABLE restaurant_tables ADD COLUMN status TEXT NOT NULL DEFAULT 'available'");
+}
 
 const orderColumns = database.prepare("PRAGMA table_info(orders)").all();
 if (!orderColumns.some(c => c.name === 'payment_method')) {
@@ -192,8 +196,8 @@ if (database.prepare("SELECT COUNT(*) AS count FROM dishes").get().count === 0) 
 
 const ensureRestaurantTables = database.transaction(() => {
   const saveTable = database.prepare(`
-    INSERT INTO restaurant_tables (id, name, available) VALUES (?, ?, 1)
-    ON CONFLICT(id) DO UPDATE SET name = excluded.name, available = 1
+    INSERT INTO restaurant_tables (id, name, available, status) VALUES (?, ?, 1, 'available')
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, available = 1, status = COALESCE(status, 'available')
   `);
   const updateOrderTableNames = database.prepare("UPDATE orders SET table_name = ? WHERE table_id = ?");
   for (let number = 1; number <= 100; number += 1) {
@@ -381,7 +385,7 @@ function publicDish(row) {
 }
 
 function publicTable(row) {
-  return { ...row, available: Boolean(row.available) };
+  return { ...row, available: Boolean(row.available), status: row.status || 'available' };
 }
 
 function requireText(value, maxLength) {
@@ -476,6 +480,8 @@ app.post("/api/payments/initiate", requireCsrf, rateLimit(paymentAttempts, 15, 6
         INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, payment_method, payment_status)
         VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?)
       `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), paymentMethod, paymentStatus);
+
+      database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(table.id);
 
       const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
       for (const item of selectedDishes) {
@@ -637,6 +643,9 @@ app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 15, 60 * 1000), (r
         INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note)
         VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?)
       `).run(orderId, number, table.id, table.name, createdAt, total, note.trim());
+      
+      database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(table.id);
+
       const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
       for (const item of selectedDishes) {
         insertItem.run(orderId, item.id, item.name, item.emoji, item.quantity, item.price);
@@ -666,15 +675,33 @@ app.get("/api/session", (req, res) => {
 app.get("/api/bootstrap", (req, res) => {
   const dishes = database.prepare("SELECT id, name, category, description, price, emoji, available, popular FROM dishes ORDER BY rowid").all().map(publicDish);
   const tables = database.prepare(`
-    SELECT id, name, available FROM restaurant_tables
+    SELECT id, name, available, status FROM restaurant_tables
     WHERE (id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100'
     ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
   `).all().map(publicTable);
   res.json({ dishes, tables });
 });
 
+app.patch("/api/tables/:id/status", requireCsrf, requireRole("admin", "service"), (req, res) => {
+  const { status } = req.body;
+  if (status !== "available" && status !== "occupied") {
+    return res.status(400).json({ error: "Statut de table invalide." });
+  }
+  const result = database.prepare("UPDATE restaurant_tables SET status = ? WHERE id = ?").run(status, req.params.id);
+  if (!result.changes) return res.status(404).json({ error: "Table introuvable." });
+  res.json({ id: req.params.id, status });
+});
+
 app.patch("/api/tables/:id", requireCsrf, requireRole("admin", "service"), (req, res) => {
   if (typeof req.body.available !== "boolean") return res.status(400).json({ error: "Disponibilité de table invalide." });
+  
+  const currentTable = database.prepare("SELECT status FROM restaurant_tables WHERE id = ?").get(req.params.id);
+  if (!currentTable) return res.status(404).json({ error: "Table introuvable." });
+  
+  if (req.session.user.role === 'admin' && currentTable.status === 'occupied' && req.body.available) {
+    return res.status(403).json({ error: "L’administrateur ne peut pas assigner manuellement une table occupée." });
+  }
+
   const result = database.prepare("UPDATE restaurant_tables SET available = ? WHERE id = ?").run(Number(req.body.available), req.params.id);
   if (!result.changes) return res.status(404).json({ error: "Table introuvable." });
   res.json({ id: req.params.id, available: req.body.available });
@@ -993,6 +1020,12 @@ app.get("/api/qr", rateLimit(qrAttempts, 60, 60 * 1000), async (req, res, next) 
     if (url.protocol !== "https:" || url.username || url.password) {
       return res.status(400).json({ error: "L’adresse QR doit utiliser HTTPS." });
     }
+
+    const tableParam = url.searchParams.get("table");
+    if (tableParam && /^T(?:0[1-9]|[1-9]\d|100)$/.test(tableParam)) {
+      database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(tableParam);
+    }
+
     const image = await QRCode.toBuffer(url.toString(), { type: "png", width: 240, margin: 1 });
     res.type("png").send(image);
   } catch (error) {
@@ -1002,6 +1035,11 @@ app.get("/api/qr", rateLimit(qrAttempts, 60, 60 * 1000), async (req, res, next) 
 
 app.get("/", async (_req, res, next) => {
   try {
+    const tableParam = _req.query.table;
+    if (tableParam && typeof tableParam === "string" && /^T(?:0[1-9]|[1-9]\d|100)$/.test(tableParam)) {
+      database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(tableParam);
+    }
+
     const nonce = randomBytes(18).toString("base64");
     const html = await readFile(path.join(root, "index.html"), "utf8");
     res.set("Content-Security-Policy", [

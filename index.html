@@ -238,6 +238,7 @@
     .availability { font-size: 9px; font-weight: 700; }
     .availability.on { color: var(--green); }
     .availability.off { color: var(--red); }
+    .availability.occupied { color: var(--orange); }
     .management-grid { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(240px,.7fr); gap: 16px; align-items: start; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .field { display: grid; gap: 6px; margin-bottom: 11px; }
@@ -356,7 +357,7 @@
           <div class="panel" style="max-width: 760px; margin: 0 auto;">
             <div class="panel-heading">
               <div>
-                <h2>Contactez-nous</h2>
+                <h2>Contactez-nous pour réserver votre table</h2>
                 <p>Envoyez-nous un message, nous vous répondrons rapidement.</p>
               </div>
             </div>
@@ -432,7 +433,19 @@
         </section>
         <section class="page" id="page-floor">
           <div class="page-heading"><div><div class="eyebrow">Côté salle</div><h1>Bienvenue en salle 👋</h1><p class="subtitle">Seules les commandes terminées en cuisine apparaissent ici. Servez-les dès qu’elles sont prêtes.</p></div><div class="open-label"><span class="open-dot"></span> Service en cours</div></div>
-          <div class="panel"><div class="panel-heading"><div><h2>Commandes prêtes à servir</h2><p>Les commandes en cours de préparation restent visibles uniquement en cuisine.</p></div><span class="status prete" id="ready-count">0 prête</span></div><div class="table-wrap" id="floor-table"></div></div>
+          <div class="panel">
+            <div class="panel-heading">
+              <div><h2>Commandes prêtes à servir</h2><p>Les commandes en cours de préparation restent visibles uniquement en cuisine.</p></div>
+              <span class="status prete" id="ready-count">0 prête</span>
+            </div>
+            <div class="table-wrap" id="floor-table"></div>
+          </div>
+          <div class="panel" style="margin-top: 20px;">
+            <div class="panel-heading">
+              <div><h2>Gestion des tables de la salle</h2><p>Libérez les tables occupées pour permettre de nouvelles commandes ou scans.</p></div>
+            </div>
+            <div class="table-wrap" id="floor-tables-management"></div>
+          </div>
         </section>
         <section class="page" id="page-dashboard">
           <div class="page-heading"><div><div class="eyebrow">Votre activité</div><h1>Bienvenue dans votre espace, équipe 👋</h1><p class="subtitle">Un aperçu clair de votre service et des plats qui font l’unanimité.</p></div><span class="open-label"><span class="open-dot"></span> Aujourd’hui</span></div>
@@ -546,6 +559,10 @@
     async function refreshOrders() {
       state.orders = await apiRequest("/api/orders");
     }
+    async function refreshTables() {
+      const bootstrap = await apiRequest("/api/bootstrap");
+      state.tables = bootstrap.tables;
+    }
     async function loadContactHistory() {
       const wrap = document.getElementById("contact-history-table-wrap");
       if (!wrap) return;
@@ -555,7 +572,7 @@
           wrap.innerHTML = '<div class="empty-state">Aucun message de contact enregistré pour le moment.</div>';
           return;
         }
-        wrap.innerHTML = `<table><thead><tr><th>Nom Complet</th><th>Email</th><th>Téléphone</th><th>Message</th><th>Date</th></tr></thead><tbody>${submissions.map(s => `<tr><td class="table-strong">${escapeHtml(s.surname)} ${escapeHtml(s.name)}</td><td>${escapeHtml(s.email)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.text)}</td><td>${new Date(s.createdAt).toLocaleString("fr-FR")}</td></tr>`).join("")}</tbody></table>`;
+        wrap.innerHTML = `<table><thead><tr><th>Nom</th><th>Prénom</th><th>Email</th><th>Téléphone</th><th>Message</th><th>Date</th></tr></thead><tbody>${submissions.map(s => `<tr><td class="table-strong">${escapeHtml(s.name)}</td><td>${escapeHtml(s.surname)}</td><td>${escapeHtml(s.email)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.text)}</td><td>${new Date(s.createdAt).toLocaleString("fr-FR")}</td></tr>`).join("")}</tbody></table>`;
       } catch (e) {
         console.error("Erreur chargement historique contact:", e);
         wrap.innerHTML = '<div class="empty-state">Erreur lors du chargement de l’historique.</div>';
@@ -675,7 +692,7 @@
       } catch (error) {
         console.warn("Le serveur de commande n’est pas disponible ; affichage de la carte de secours.", error);
         state.dishes = fallbackDishes;
-        state.tables = Array.from({ length: 100 }, (_, i) => ({ id: `T${String(i + 1).padStart(2, "0")}`, name: `Table ${i + 1}`, available: true }));
+        state.tables = Array.from({ length: 100 }, (_, i) => ({ id: `T${String(i + 1).padStart(2, "0")}`, name: `Table ${i + 1}`, available: true, status: "available" }));
         state.orderingAvailable = false;
         const initialTableParam = new URLSearchParams(window.location.search).get("table");
         if (initialTableParam) {
@@ -718,7 +735,10 @@
         return;
       }
       try {
-        if (state.user && page !== "client" && page !== "menu") await refreshOrders();
+        if (state.user && page !== "client" && page !== "menu") {
+          await refreshOrders();
+          await refreshTables();
+        }
         currentPage = page;
         renderPage();
         if (page === "menu") document.getElementById("customer-menu").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -757,7 +777,10 @@
       renderNavigation();
       if (currentPage === "menu") renderMenu();
       if (currentPage === "kitchen") renderKitchen();
-      if (currentPage === "floor") renderFloor();
+      if (currentPage === "floor") {
+        renderFloor();
+        renderFloorTablesManagement();
+      }
       if (currentPage === "dashboard") {
         renderDashboard();
         if (state.user && state.user.role === "admin") {
@@ -871,6 +894,27 @@
         return `<tr><td class="table-strong">#${escapeHtml(order.number)}</td><td>${escapeHtml(table ? table.name : order.tableName)}</td><td>${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${order.items.reduce((sum, item) => sum + item.quantity, 0)} article(s)</td><td>${money(order.total)}</td><td><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></td><td><button class="button small" data-status="${escapeHtml(order.id)}" data-next="servie">Servie ✓</button></td></tr>`;
       }).join("")}</tbody></table>` : '<div class="empty-state"><span class="empty-icon">🪑</span>Aucune commande prête à servir.<br>Elles apparaîtront ici dès que la cuisine les aura préparées.</div>';
     }
+    function renderFloorTablesManagement() {
+      const container = document.getElementById("floor-tables-management");
+      if (!container) return;
+      container.innerHTML = state.tables.length ? `<table><thead><tr><th>Table</th><th>Statut actuel</th><th>Action</th></tr></thead><tbody>${state.tables.map(table => {
+        const isOccupied = table.status === "occupied";
+        return `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td><span class="status ${isOccupied ? 'nouvelle' : 'servie'}">${isOccupied ? 'Occupée' : 'Disponible'}</span></td><td>${isOccupied ? `<button class="button small" data-free-table="${escapeHtml(table.id)}">Libérer la table</button>` : '<span class="muted">Aucune action</span>'}</td></tr>`;
+      }).join("")}</tbody></table>` : '<div class="empty-state">Aucune table disponible.</div>';
+    }
+    async function freeTable(tableId) {
+      try {
+        await apiRequest(`/api/tables/${encodeURIComponent(tableId)}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "available" })
+        });
+        await refreshTables();
+        renderFloorTablesManagement();
+        showToast("Table libérée avec succès.");
+      } catch (error) {
+        showToast(error.message || "Erreur lors de la libération de la table.");
+      }
+    }
     function statusLabel(status) { return ({ nouvelle: "Nouvelle", preparation: "En préparation", prete: "Prête à servir", servie: "Servie", annulee: "Annulée" })[status] || status; }
     function renderDashboard() {
       const today = new Date();
@@ -930,8 +974,28 @@
       document.getElementById("manage-tables").innerHTML = state.tables.length ? state.tables.map((table, index) => {
         const link = tableUrl(table);
         const qr = link ? `<img class="table-qr" src="/api/qr?data=${encodeURIComponent(link)}" alt="QR code de ${escapeHtml(table.name)}">` : '<div class="qr-placeholder">À générer après publication</div>';
-        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability on" style="align-self:center;margin-right:6px;">Disponible</span>${isAdmin ? `<button class="button secondary small" disabled>Fixe</button>` : ""}<button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
+        const isOccupied = table.status === "occupied";
+        const statusClass = isOccupied ? "occupied" : "on";
+        const statusText = isOccupied ? "Occupée (Unselectable)" : "Disponible";
+        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability ${statusClass}" style="align-self:center;margin-right:6px;">${statusText}</span>${isAdmin ? `<button class="button secondary small" ${isOccupied ? "disabled" : ""} data-toggle-table-avail="${escapeHtml(table.id)}" data-avail="${table.available}">${table.available ? "Désactiver" : "Activer"}</button>` : ""}<button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
       }).join("") : '<div class="empty-state">Aucune table configurée.</div>';
+    }
+    async function toggleTableAvailability(id, currentAvailable, tableStatus) {
+      if (state.user && state.user.role === 'admin' && tableStatus === 'occupied') {
+        showToast("L’administrateur ne peut pas assigner manuellement une table occupée.");
+        return;
+      }
+      try {
+        const result = await apiRequest(`/api/tables/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ available: !currentAvailable })
+        });
+        const table = state.tables.find(t => t.id === id);
+        if (table) table.available = result.available;
+        renderManagement();
+      } catch (error) {
+        showToast(error.message);
+      }
     }
     async function setOrderStatus(orderId, status) {
       try {
@@ -1269,6 +1333,8 @@
       if (target.dataset.quantity) updateQuantity(target.dataset.quantity, Number(target.dataset.change));
       if (target.dataset.status) setOrderStatus(target.dataset.status, target.dataset.next);
       if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
+      if (target.dataset.toggleTableAvail) toggleTableAvailability(target.dataset.toggleTableAvail, target.dataset.avail === "true");
+      if (target.dataset.freeTable) freeTable(target.dataset.freeTable);
       if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
       if (target.dataset.printTable) printTable(target.dataset.printTable);
       if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);
