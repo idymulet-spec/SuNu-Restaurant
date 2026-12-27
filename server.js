@@ -675,11 +675,9 @@ app.get("/api/session", (req, res) => {
 app.get("/api/bootstrap", (req, res) => {
   const dishes = database.prepare("SELECT id, name, category, description, price, emoji, available, popular FROM dishes ORDER BY rowid").all().map(publicDish);
   
-  // Les clients ne voient que les tables disponibles et non occupées
   const tables = database.prepare(`
     SELECT id, name, available, status FROM restaurant_tables
-    WHERE available = 1 AND status = 'available'
-      AND ((id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100')
+    WHERE ((id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100')
     ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
   `).all().map(publicTable);
 
@@ -697,21 +695,28 @@ app.patch("/api/tables/:id/status", requireCsrf, requireRole("admin", "service")
 });
 
 app.patch("/api/tables/:id", requireCsrf, requireRole("admin", "service"), (req, res) => {
-  if (typeof req.body.available !== "boolean") return res.status(400).json({ error: "Disponibilité de table invalide." });
+  if (typeof req.body.available !== "boolean" && req.body.status === undefined) return res.status(400).json({ error: "Disponibilité ou statut de table invalide." });
   
-  const currentTable = database.prepare("SELECT status FROM restaurant_tables WHERE id = ?").get(req.params.id);
+  const currentTable = database.prepare("SELECT status, available FROM restaurant_tables WHERE id = ?").get(req.params.id);
   if (!currentTable) return res.status(404).json({ error: "Table introuvable." });
   
-  if (req.session.user.role === 'admin' && currentTable.status === 'occupied' && req.body.available) {
-    return res.status(403).json({ error: "L’administrateur ne peut pas assigner manuellement une table occupée." });
+  let newAvailable = req.body.available !== undefined ? Number(req.body.available) : currentTable.available;
+  let newStatus = req.body.status !== undefined ? req.body.status : currentTable.status;
+
+  if (req.body.available !== undefined) {
+    if (req.session.user.role === 'admin' && currentTable.status === 'occupied' && req.body.available) {
+      return res.status(403).json({ error: "L’administrateur ne peut pas assigner manuellement une table occupée." });
+    }
+    newStatus = newAvailable === 0 ? 'occupied' : currentTable.status;
   }
 
-  const newAvailable = Number(req.body.available);
-  const newStatus = newAvailable === 0 ? 'occupied' : currentTable.status;
+  if (newStatus !== "available" && newStatus !== "occupied") {
+    return res.status(400).json({ error: "Statut de table invalide." });
+  }
 
   const result = database.prepare("UPDATE restaurant_tables SET available = ?, status = ? WHERE id = ?").run(newAvailable, newStatus, req.params.id);
   if (!result.changes) return res.status(404).json({ error: "Table introuvable." });
-  res.json({ id: req.params.id, available: req.body.available, status: newStatus });
+  res.json({ id: req.params.id, available: Boolean(newAvailable), status: newStatus });
 });
 
 app.post("/api/staff-signups", requireCsrf, rateLimit(staffSignupAttempts, 5, 60 * 60 * 1000), async (req, res, next) => {
