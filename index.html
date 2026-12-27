@@ -440,7 +440,7 @@
           <div class="panel" style="margin-top: 20px;">
             <div class="panel-heading">
               <div><h2>Gestion des tables de la salle</h2><p>Libérez les tables occupées pour permettre de nouvelles commandes ou scans.</p></div>
-              <button class="button small" id="free-all-tables">Libérer toutes les tables</button>
+              <button class="button small" id="free-all-tables" onclick="freeAllTables()">Libérer toutes les tables</button>
             </div>
             <div class="table-wrap" id="floor-tables-management"></div>
           </div>
@@ -901,7 +901,7 @@
       if (!container) return;
       container.innerHTML = state.tables.length ? `<table><thead><tr><th>Table</th><th>Statut actuel</th><th>Action</th></tr></thead><tbody>${state.tables.map(table => {
         const isOccupied = table.status === "occupied";
-        return `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td><span class="status ${isOccupied ? 'nouvelle' : 'servie'}">${isOccupied ? 'Occupée' : 'Disponible'}</span></td><td>${isOccupied ? `<button class="button small" data-free-table="${escapeHtml(table.id)}">Libérer la table</button>` : '<span class="muted">Aucune action</span>'}</td></tr>`;
+        return `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td><span class="status ${isOccupied ? 'nouvelle' : 'servie'}">${isOccupied ? 'Occupée' : 'Disponible'}</span></td><td>${isOccupied ? `<button class="button small" data-free-table="${escapeHtml(table.id)}" onclick="freeTable('${escapeHtml(table.id)}')">Libérer la table</button>` : '<span class="muted">Aucune action</span>'}</td></tr>`;
       }).join("")}</tbody></table>` : '<div class="empty-state">Aucune table disponible.</div>';
     }
     async function freeTable(tableId) {

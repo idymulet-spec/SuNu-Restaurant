@@ -674,31 +674,16 @@ app.get("/api/session", (req, res) => {
 
 app.get("/api/bootstrap", (req, res) => {
   const dishes = database.prepare("SELECT id, name, category, description, price, emoji, available, popular FROM dishes ORDER BY rowid").all().map(publicDish);
-  const session = getSession(req, res);
-  const isAdminOrStaff = session && session.user && ["admin", "kitchen", "service"].includes(session.user.role);
-
-  let tables = [];
-  if (isAdminOrStaff) {
-    tables = database.prepare(`
-      SELECT id, name, available, status FROM restaurant_tables
-      WHERE (id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100'
-      ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
-    `).all().map(publicTable);
-  } else {
-    tables = database.prepare(`
-      SELECT id, name, available, status FROM restaurant_tables
-      WHERE available = 1 AND status = 'available'
-        AND ((id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100')
-      ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
-    `).all().map(publicTable);
-  }
+  
+  // Les clients ne voient que les tables disponibles et non occupées
+  const tables = database.prepare(`
+    SELECT id, name, available, status FROM restaurant_tables
+    WHERE available = 1 AND status = 'available'
+      AND ((id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100')
+    ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
+  `).all().map(publicTable);
 
   res.json({ dishes, tables });
-});
-
-app.patch("/api/tables/status/free-all", requireCsrf, requireRole("admin"), (req, res) => {
-  database.prepare("UPDATE restaurant_tables SET status = 'available' WHERE status = 'occupied'").run();
-  res.json({ success: true });
 });
 
 app.patch("/api/tables/:id/status", requireCsrf, requireRole("admin", "service"), (req, res) => {
