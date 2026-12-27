@@ -201,7 +201,7 @@ const ensureRestaurantTables = database.transaction(() => {
   `);
   const updateOrderTableNames = database.prepare("UPDATE orders SET table_name = ? WHERE table_id = ?");
   for (let number = 1; number <= 100; number += 1) {
-    const id = `T${String(number).padStart(2, "0")}`;
+    const id = `T${String(number).padStart(2, '0')}`;
     const name = `Table ${number}`;
     saveTable.run(id, name);
     updateOrderTableNames.run(name, id);
@@ -706,9 +706,12 @@ app.patch("/api/tables/:id", requireCsrf, requireRole("admin", "service"), (req,
     return res.status(403).json({ error: "L’administrateur ne peut pas assigner manuellement une table occupée." });
   }
 
-  const result = database.prepare("UPDATE restaurant_tables SET available = ? WHERE id = ?").run(Number(req.body.available), req.params.id);
+  const newAvailable = Number(req.body.available);
+  const newStatus = newAvailable === 0 ? 'occupied' : currentTable.status;
+
+  const result = database.prepare("UPDATE restaurant_tables SET available = ?, status = ? WHERE id = ?").run(newAvailable, newStatus, req.params.id);
   if (!result.changes) return res.status(404).json({ error: "Table introuvable." });
-  res.json({ id: req.params.id, available: req.body.available });
+  res.json({ id: req.params.id, available: req.body.available, status: newStatus });
 });
 
 app.post("/api/staff-signups", requireCsrf, rateLimit(staffSignupAttempts, 5, 60 * 60 * 1000), async (req, res, next) => {
