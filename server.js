@@ -696,6 +696,11 @@ app.get("/api/bootstrap", (req, res) => {
   res.json({ dishes, tables });
 });
 
+app.patch("/api/tables/status/free-all", requireCsrf, requireRole("admin"), (req, res) => {
+  database.prepare("UPDATE restaurant_tables SET status = 'available' WHERE status = 'occupied'").run();
+  res.json({ success: true });
+});
+
 app.patch("/api/tables/:id/status", requireCsrf, requireRole("admin", "service"), (req, res) => {
   const { status } = req.body;
   if (status !== "available" && status !== "occupied") {
