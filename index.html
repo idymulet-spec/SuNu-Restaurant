@@ -8,6 +8,7 @@
   <link rel="icon" type="image/jpeg" href="logo.jpeg">
   <link rel="manifest" href="site.webmanifest">
   <style nonce="__CSP_NONCE__"> 
+    [data-toggle-table],[data-copy-table]{display:none;}
     :root {
       --ink: #211b17;
       --muted: #77716b;
@@ -767,7 +768,7 @@
         </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
       const select = document.getElementById("table-select");
       const previous = select.value || initialTable;
-      const availableTables = state.tables.filter(table => table.available);
+      const availableTables = state.tables;
       select.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
       if (availableTables.some(table => table.id === previous)) {
         select.value = previous;
