@@ -138,7 +138,6 @@
     .cart-heading h2 { margin: 0; font-family: Georgia, serif; font-size: 19px; font-weight: 500; }
     .cart-badge { display: grid; min-width: 22px; height: 22px; place-items: center; padding: 0 6px; color: var(--green-dark); background: var(--green-pale); border-radius: 20px; font-size: 10px; font-weight: 750; }
     .cart-badge.pulse { animation: badge-pop .32s ease; }
-    .table-select { width: 100%; padding: 10px 11px; margin: 14px 0; color: #51463d; background: #fffaf5; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; }
     .selected-table-badge { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 14px 0; color: #85430f; background: #fff3e3; border: 1px solid #f0d0a8; border-radius: 8px; font-size: 11px; font-weight: 700; }
     .cart-items { display: grid; max-height: 255px; gap: 12px; overflow: auto; }
     .cart-empty { padding: 29px 10px; color: var(--muted); font-size: 11px; line-height: 1.6; text-align: center; }
@@ -406,8 +405,6 @@
             </div>
             <aside class="cart">
               <div class="cart-heading"><h2>Votre commande</h2><span class="cart-badge" id="cart-count">0</span></div>
-              <label class="sr-only" for="table-select">Votre table</label>
-              <select class="table-select" id="table-select" aria-label="Choisir votre table"></select>
               <div id="selected-table-display" class="selected-table-badge" hidden></div>
               <div class="cart-items" id="cart-items"></div>
               <div class="customer-fields">
@@ -443,6 +440,7 @@
           <div class="panel" style="margin-top: 20px;">
             <div class="panel-heading">
               <div><h2>Gestion des tables de la salle</h2><p>Libérez les tables occupées pour permettre de nouvelles commandes ou scans.</p></div>
+              <button class="button small" id="free-all-tables">Libérer toutes les tables</button>
             </div>
             <div class="table-wrap" id="floor-tables-management"></div>
           </div>
@@ -682,8 +680,12 @@
         if (state.user) await refreshOrders();
         renderPage();
         if (initialTableParam && state.tables.some(t => t.id === initialTableParam)) {
-          const select = document.getElementById("table-select");
-          if (select) select.value = initialTableParam;
+          const tableDisplayElem = document.getElementById("selected-table-display");
+          const matchedTable = state.tables.find(t => t.id === initialTableParam);
+          if (tableDisplayElem) {
+            tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
+            tableDisplayElem.hidden = false;
+          }
           renderCart();
         }
         if (state.trackingTokens.length) {
@@ -709,8 +711,12 @@
         status.hidden = false;
         renderPage();
         if (initialTableParam) {
-          const select = document.getElementById("table-select");
-          if (select) select.value = initialTableParam;
+          const tableDisplayElem = document.getElementById("selected-table-display");
+          const matchedTable = state.tables.find(t => t.id === initialTableParam);
+          if (tableDisplayElem) {
+            tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
+            tableDisplayElem.hidden = false;
+          }
           renderCart();
         }
       }
@@ -821,15 +827,10 @@
           <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible pour le moment</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" aria-label="Ajouter ${escapeHtml(dish.name)} au panier" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter au panier" : "Indisponible"}</button></div>
         </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
       
-      const tableSelectElem = document.getElementById("table-select");
       const tableDisplayElem = document.getElementById("selected-table-display");
       const urlTableParam = new URLSearchParams(window.location.search).get("table");
 
       if (urlTableParam) {
-        if (tableSelectElem) {
-          tableSelectElem.innerHTML = "";
-          tableSelectElem.hidden = true;
-        }
         const matchedTable = state.tables.find(t => t.id === urlTableParam);
         if (tableDisplayElem) {
           if (matchedTable) {
@@ -840,11 +841,6 @@
           tableDisplayElem.hidden = false;
         }
       } else {
-        if (tableSelectElem) {
-          const availableTables = state.tables.filter(table => table.available);
-          tableSelectElem.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
-          tableSelectElem.hidden = false;
-        }
         if (tableDisplayElem) {
           tableDisplayElem.hidden = true;
         }
@@ -919,6 +915,22 @@
         showToast("Table libérée avec succès.");
       } catch (error) {
         showToast(error.message || "Erreur lors de la libération de la table.");
+      }
+    }
+    async function freeAllTables() {
+      try {
+        const occupiedTables = state.tables.filter(t => t.status === "occupied");
+        await Promise.all(occupiedTables.map(t =>
+          apiRequest(`/api/tables/${encodeURIComponent(t.id)}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: "available" })
+          })
+        ));
+        await refreshTables();
+        renderFloorTablesManagement();
+        showToast("Toutes les tables ont été libérées avec succès.");
+      } catch (error) {
+        showToast(error.message || "Erreur lors de la libération de toutes les tables.");
       }
     }
     function statusLabel(status) { return ({ nouvelle: "Nouvelle", preparation: "En préparation", prete: "Prête à servir", servie: "Servie", annulee: "Annulée" })[status] || status; }
@@ -1344,6 +1356,7 @@
       if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
       if (target.dataset.toggleTableAvail) toggleTableAvailability(target.dataset.toggleTableAvail, target.dataset.avail === "true");
       if (target.dataset.freeTable) freeTable(target.dataset.freeTable);
+      if (target.id === "free-all-tables") freeAllTables();
       if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
       if (target.dataset.printTable) printTable(target.dataset.printTable);
       if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);
