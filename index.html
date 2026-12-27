@@ -820,36 +820,33 @@
           <div class="dish-image"><span>${escapeHtml(dish.emoji || "🍽️")}</span>${dish.popular ? '<span class="dish-tag">✦ Populaire</span>' : ""}</div>
           <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible pour le moment</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" aria-label="Ajouter ${escapeHtml(dish.name)} au panier" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter au panier" : "Indisponible"}</button></div>
         </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
-      const select = document.getElementById("table-select");
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const previous = select.value || urlTableParam;
-      const availableTables = state.tables.filter(table => table.available);
-      select.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
-      if (availableTables.some(table => table.id === previous)) {
-        select.value = previous;
-      } else if (availableTables.length > 0) {
-        select.value = availableTables[0].id;
-      }
-
-      const selectedTableId = select.value;
-      const selectedTableObj = state.tables.find(t => t.id === selectedTableId);
+      
       const tableSelectElem = document.getElementById("table-select");
       const tableDisplayElem = document.getElementById("selected-table-display");
-      if (urlTableParam && selectedTableObj) {
-        if (tableSelectElem) tableSelectElem.hidden = true;
+      const urlTableParam = new URLSearchParams(window.location.search).get("table");
+
+      if (urlTableParam) {
+        if (tableSelectElem) {
+          tableSelectElem.innerHTML = "";
+          tableSelectElem.hidden = true;
+        }
+        const matchedTable = state.tables.find(t => t.id === urlTableParam);
         if (tableDisplayElem) {
-          tableDisplayElem.textContent = `📍 ${selectedTableObj.name} (Attribuée par QR Code)`;
+          if (matchedTable) {
+            tableDisplayElem.textContent = `📍 ${matchedTable.name} (Attribuée par QR Code)`;
+          } else {
+            tableDisplayElem.textContent = `📍 Table ${escapeHtml(urlTableParam)}`;
+          }
           tableDisplayElem.hidden = false;
         }
       } else {
-        if (tableSelectElem) tableSelectElem.hidden = Boolean(urlTableParam);
+        if (tableSelectElem) {
+          const availableTables = state.tables.filter(table => table.available);
+          tableSelectElem.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
+          tableSelectElem.hidden = false;
+        }
         if (tableDisplayElem) {
-          if (urlTableParam && selectedTableObj) {
-            tableDisplayElem.textContent = `📍 ${selectedTableObj.name} (Attribuée par QR Code)`;
-            tableDisplayElem.hidden = false;
-          } else {
-            tableDisplayElem.hidden = true;
-          }
+          tableDisplayElem.hidden = true;
         }
       }
 
@@ -869,7 +866,16 @@
         <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
         <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !';
       document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
-      document.getElementById("submit-order").disabled = !lines.length || !state.orderingAvailable;
+      
+      const urlTableParam = new URLSearchParams(window.location.search).get("table");
+      const submitButton = document.getElementById("submit-order");
+      if (!urlTableParam) {
+        submitButton.disabled = true;
+        submitButton.title = "Veuillez scanner le QR code de votre table pour commander.";
+      } else {
+        submitButton.disabled = !lines.length || !state.orderingAvailable;
+        submitButton.title = "";
+      }
     }
     function renderKitchen() {
       const columns = [
@@ -1025,8 +1031,11 @@
       if (!lines.length) return;
       
       const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const selectedTableId = urlTableParam || document.getElementById("table-select").value;
-      const table = state.tables.find(item => item.id === selectedTableId);
+      if (!urlTableParam) {
+        showToast("Veuillez scanner le QR code de votre table pour commander.");
+        return;
+      }
+      const table = state.tables.find(item => item.id === urlTableParam) || { id: urlTableParam, name: `Table ${urlTableParam}` };
       if (!table) {
         showToast("Sélectionnez une table valide.");
         return;
