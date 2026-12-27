@@ -407,12 +407,12 @@
               <div class="cart-items" id="cart-items"></div>
               <div class="customer-fields">
                 <div class="customer-field-row">
-                  <input type="text" class="customer-input" id="customer-firstname" placeholder="Prénom" required>
-                  <input type="text" class="customer-input" id="customer-lastname" placeholder="Nom" required>
+                  <input type="text" class="customer-input" id="client-firstname" placeholder="Prénom" required>
+                  <input type="text" class="customer-input" id="client-lastname" placeholder="Nom" required>
                 </div>
                 <div class="customer-field-row">
-                  <input type="email" class="customer-input" id="customer-email" placeholder="Email" required>
-                  <input type="tel" class="customer-input" id="customer-phone" placeholder="Téléphone (ex: 771234567)" required>
+                  <input type="email" class="customer-input" id="client-email" placeholder="Email" required>
+                  <input type="tel" class="customer-input" id="client-phone" placeholder="Téléphone (ex: 771234567)" required>
                 </div>
               </div>
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
@@ -960,10 +960,10 @@
         showToast("Un plat de votre panier n’est plus disponible. Vérifiez votre sélection.");
         return;
       }
-      const firstName = document.getElementById("customer-firstname").value.trim();
-      const lastName = document.getElementById("customer-lastname").value.trim();
-      const email = document.getElementById("customer-email").value.trim();
-      const phone = document.getElementById("customer-phone").value.trim();
+      const firstName = document.getElementById("client-firstname").value.trim();
+      const lastName = document.getElementById("client-lastname").value.trim();
+      const email = document.getElementById("client-email").value.trim();
+      const phone = document.getElementById("client-phone").value.trim();
 
       if (!firstName || !lastName || !email || !phone) {
         showToast("Veuillez remplir tous les champs d'informations de contact client.");
@@ -978,7 +978,11 @@
           body: JSON.stringify({
             tableId: table.id,
             items: lines.map(({ dish, quantity }) => ({ dishId: dish.id, quantity })),
-            note: document.getElementById("order-note").value.trim()
+            note: document.getElementById("order-note").value.trim(),
+            firstName,
+            lastName,
+            email,
+            phone
           })
         });
 
