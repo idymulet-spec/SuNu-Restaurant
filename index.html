@@ -97,6 +97,11 @@
     .banner-description { margin: 0; color: #f4e9df; font-size: 12px; line-height: 1.6; }
     .banner-cta { margin-top: 16px; }
     .banner-cta:hover { color: #8c4311; background: #fff7ef; }
+    .table-banner { display: flex; align-items: center; gap: 15px; padding: 16px 20px; margin-bottom: 22px; background: #fff3e3; border: 1px solid #f0d0a8; border-radius: 13px; animation: rise-in .35s ease both; }
+    .table-banner-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; color: #85430f; background: #ffe5c9; border-radius: 11px; font-size: 20px; }
+    .table-banner-title { font-size: 13px; font-weight: 750; color: #85430f; }
+    .table-banner-desc { margin-top: 3px; color: #735338; font-size: 11px; }
+    .table-banner-status { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: var(--green); }
     .welcome-note { display: flex; max-width: 760px; gap: 14px; align-items: flex-start; padding: 18px 20px; margin: 0 auto; background: rgba(255,255,255,.82); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 8px 26px rgba(36,25,16,.045); }
     .welcome-note-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; color: var(--green-dark); background: var(--green-pale); border-radius: 10px; }
     .welcome-note strong { font-size: 12px; }
@@ -389,6 +394,16 @@
         </section>
         <section class="page" id="page-menu">
           <div class="page-heading"><div><div class="eyebrow">Le Bon Goût · votre table</div><h1>Menu & commande</h1><p class="subtitle">Choisissez vos plats et envoyez votre commande directement en cuisine, sans compte.</p></div><button class="button secondary small" data-page="client">← Retour à l’accueil</button></div>
+          <div id="table-connection-banner" class="table-banner" hidden>
+            <div class="table-banner-icon">📍</div>
+            <div>
+              <div class="table-banner-title" id="table-banner-name">Table connectée</div>
+              <div class="table-banner-desc" id="table-banner-info">Vous êtes connecté au système de commande de la table.</div>
+            </div>
+            <div class="table-banner-status">
+              <span class="open-dot"></span> Connecté
+            </div>
+          </div>
           <section class="panel customer-tracking" id="customer-tracking" hidden>
             <div class="panel-heading"><div id="suiviDesCommandes"><h2>Suivi des commandes</h2><p id="customer-tracking-message">Mise à jour automatique, sans compte.</p></div><button class="button secondary small" data-refresh-tracking>Actualiser</button></div>
             <div class="tracking-list" id="tracking-list"></div>
@@ -417,7 +432,7 @@
               </div>
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
               <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
-              <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="true">→</span></button>
+              <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="false">→</span></button>
               <p class="cart-footnote">Paiement sur place à la livraison ou au comptoir.</p>
             </aside>
           </div>
@@ -455,7 +470,19 @@
           <div class="panel" style="margin-bottom:16px"><div class="panel-heading"><div><h2>Adresse publique & QR codes</h2><p>Indiquez l’adresse de votre site une fois celui-ci hébergé.</p></div></div><p class="access-note">Les QR codes ouvrent l’accueil du restaurant avec la table déjà sélectionnée. Le client entre ensuite dans le menu pour consulter les produits et commander sans compte. L’adresse doit être accessible depuis les téléphones des clients ; une adresse locale ou un fichier de votre ordinateur ne fonctionnera pas.</p><form class="access-form" id="public-url-form"><div class="field" style="margin:0"><label for="public-app-url">URL publique du menu</label><input id="public-app-url" type="url" placeholder="https://mon-restaurant.fr" maxlength="300" autocomplete="url" required></div><button class="button" type="submit">Enregistrer l’adresse</button></form></div>
           <div class="management-grid">
             <div class="panel"><div class="panel-heading"><div><h2>La carte</h2><p>Activez ou masquez un plat selon sa disponibilité.</p></div><button class="button small" id="add-dish-button">＋ Nouveau plat</button></div><div class="manage-list" id="manage-dishes"></div></div>
-            <div class="panel"><div class="panel-heading"><div><h2>Tables 1 à 100</h2><p>Générez et imprimez le QR code de chaque table.</p></div></div><div id="manage-tables" style="margin-top:14px"></div></div>
+            <div class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Tables 1 à 100</h2>
+                  <p>Générez et imprimez le QR code de chaque table.</p>
+                </div>
+              </div>
+              <div class="field" style="margin: 12px 0 16px 0;">
+                <label for="table-search-input">Rechercher une table</label>
+                <input id="table-search-input" type="text" placeholder="Ex. 2, T02, Table 2..." autocomplete="off">
+              </div>
+              <div id="manage-tables" style="margin-top:14px"></div>
+            </div>
           </div>
           <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Inscriptions en attente</h2><p>Validez chaque demande et choisissez son rôle avant d’autoriser la connexion.</p></div></div><div class="pending-signup-list" id="pending-signup-list" aria-live="polite"></div></div>
           <div class="panel" style="margin-top:16px"><div class="panel-heading"><div><h2>Comptes de l’équipe</h2><p>Créez les identifiants des cuisiniers et des serveurs.</p></div></div><p class="staff-help">Vous pouvez créer directement un compte ou valider une inscription en attente. Seuls les comptes activés par l’administrateur peuvent se connecter à l’espace équipe.</p><p><a href="admin-login.html">Connexion admin</a></p><form id="staff-form"><div class="form-row"><div class="field"><label for="staff-email">Adresse e-mail</label><input id="staff-email" type="email" maxlength="254" autocomplete="off" required placeholder="equipe@restaurant.fr"></div><div class="field"><label for="staff-role">Fonction</label><select id="staff-role" required><option value="kitchen">Cuisinier / Cuisinière</option><option value="service">Serveur / Serveuse</option></select></div></div><div class="field"><label for="staff-password">Mot de passe (5 à 128 caractères)</label><div class="password-control"><input id="staff-password" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="staff-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><button class="button" type="submit">＋ Créer le compte</button></form><div class="staff-list" id="staff-list" aria-live="polite"></div></div>
@@ -483,6 +510,7 @@
     let selectedCategory = "Tout";
     let currentPage = "client";
     let toastTimer;
+    let tableSearchQuery = "";
     const fallbackDishes = [
       { id: "d1", name: "Poulet braisé du chef", category: "Nos plats", description: "Poulet mariné, braisé à la flamme, avec sa sauce maison.", price: 4500, emoji: "🍗", available: true, popular: true },
       { id: "d2", name: "Poisson façon capitaine", category: "Nos plats", description: "Poisson frais grillé, alloco doré et petite sauce relevée.", price: 5500, emoji: "🐟", available: true, popular: false },
@@ -509,6 +537,20 @@
     const money = value => new Intl.NumberFormat("fr-FR").format(value) + " FCFA";
     const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
     const API_BASE="";
+
+    function resolveTableId(param) {
+      if (!param || typeof param !== "string") return null;
+      const clean = param.trim();
+      const numMatch = clean.match(/\d+/);
+      if (numMatch) {
+        const num = parseInt(numMatch[0], 10);
+        if (num >= 1 && num <= 100) {
+          return `T${String(num).padStart(2, "0")}`;
+        }
+      }
+      return null;
+    }
+
     async function apiRequest(path, options = {}) {
       if (window.location.protocol === "file:") {
         throw new Error("Lancez l’application avec npm start, puis ouvrez http://localhost:3000.");
@@ -640,8 +682,9 @@
         state.tables = bootstrap.tables;
         state.orderingAvailable = true;
 
-        const initialTableParam = new URLSearchParams(window.location.search).get("table");
-        if (initialTableParam && state.tables.some(t => t.id === initialTableParam)) {
+        const rawTableParam = new URLSearchParams(window.location.search).get("table");
+        const resolvedTableId = resolveTableId(rawTableParam);
+        if (resolvedTableId && state.tables.some(t => t.id === resolvedTableId)) {
           currentPage = "menu";
           setTimeout(() => {
             const menuElem = document.getElementById("customer-menu");
@@ -660,9 +703,9 @@
         }
         if (state.user) await refreshOrders();
         renderPage();
-        if (initialTableParam && state.tables.some(t => t.id === initialTableParam)) {
+        if (resolvedTableId && state.tables.some(t => t.id === resolvedTableId)) {
           const select = document.getElementById("table-select");
-          if (select) select.value = initialTableParam;
+          if (select) select.value = resolvedTableId;
           renderCart();
         }
         if (state.trackingTokens.length) {
@@ -673,8 +716,9 @@
         state.dishes = fallbackDishes;
         state.tables = Array.from({ length: 100 }, (_, i) => ({ id: `T${String(i + 1).padStart(2, "0")}`, name: `Table ${i + 1}`, available: true }));
         state.orderingAvailable = false;
-        const initialTableParam = new URLSearchParams(window.location.search).get("table");
-        if (initialTableParam) {
+        const rawTableParam = new URLSearchParams(window.location.search).get("table");
+        const resolvedTableId = resolveTableId(rawTableParam);
+        if (resolvedTableId) {
           currentPage = "menu";
           setTimeout(() => {
             const menuElem = document.getElementById("customer-menu");
@@ -687,9 +731,9 @@
         status.textContent = "Le serveur de commande est inaccessible. Le menu reste consultable, mais les commandes exigent le backend Node.js actif sur la même adresse que ce site. Une page statique GitHub Pages seule ne peut pas envoyer de commandes.";
         status.hidden = false;
         renderPage();
-        if (initialTableParam) {
+        if (resolvedTableId) {
           const select = document.getElementById("table-select");
-          if (select) select.value = initialTableParam;
+          if (select) select.value = resolvedTableId;
           renderCart();
         }
       }
@@ -793,12 +837,17 @@
           <div class="dish-image"><span>${escapeHtml(dish.emoji || "🍽️")}</span>${dish.popular ? '<span class="dish-tag">✦ Populaire</span>' : ""}</div>
           <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible pour le moment</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" aria-label="Ajouter ${escapeHtml(dish.name)} au panier" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter au panier" : "Indisponible"}</button></div>
         </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
+      
       const select = document.getElementById("table-select");
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const previous = select.value || urlTableParam;
+      const rawTableParam = new URLSearchParams(window.location.search).get("table");
+      const resolvedTableId = resolveTableId(rawTableParam);
+      const previous = select.value || resolvedTableId;
       const availableTables = state.tables.filter(table => table.available);
       select.innerHTML = availableTables.map(table => `<option value="${escapeHtml(table.id)}">${escapeHtml(table.name)}</option>`).join("");
-      if (availableTables.some(table => table.id === previous)) {
+      
+      if (resolvedTableId && state.tables.some(t => t.id === resolvedTableId)) {
+        select.value = resolvedTableId;
+      } else if (availableTables.some(table => table.id === previous)) {
         select.value = previous;
       } else if (availableTables.length > 0) {
         select.value = availableTables[0].id;
@@ -808,15 +857,23 @@
       const selectedTableObj = state.tables.find(t => t.id === selectedTableId);
       const tableSelectElem = document.getElementById("table-select");
       const tableDisplayElem = document.getElementById("selected-table-display");
-      if (urlTableParam && selectedTableObj) {
+      const tableBannerElem = document.getElementById("table-connection-banner");
+
+      if (resolvedTableId && selectedTableObj) {
         if (tableSelectElem) tableSelectElem.hidden = true;
         if (tableDisplayElem) {
-          tableDisplayElem.textContent = `📍 ${selectedTableObj.name} (Attribuée par QR Code)`;
+          tableDisplayElem.textContent = `📍 ${selectedTableObj.name} (Connectée par QR Code)`;
           tableDisplayElem.hidden = false;
+        }
+        if (tableBannerElem) {
+          document.getElementById("table-banner-name").textContent = `${selectedTableObj.name} Connectée`;
+          document.getElementById("table-banner-info").textContent = `Vous êtes connecté au système de commande pour ${selectedTableObj.name}. Statut : ${selectedTableObj.available ? "Disponible" : "Occupée"}.`;
+          tableBannerElem.hidden = false;
         }
       } else {
         if (tableSelectElem) tableSelectElem.hidden = false;
         if (tableDisplayElem) tableDisplayElem.hidden = true;
+        if (tableBannerElem) tableBannerElem.hidden = true;
       }
 
       renderCart();
@@ -905,7 +962,7 @@
       } catch (error) {
         return "";
       }
-      if (url.protocol !== "https:") return "";
+      if (url.protocol !== "https:" && url.protocol !== "http:") return "";
       if (url.username || url.password) return "";
       url.hash = "";
       url.searchParams.delete("table");
@@ -916,11 +973,22 @@
       document.getElementById("manage-dishes").innerHTML = state.dishes.map((dish, index) => `<div class="manage-row" style="--stagger:${Math.min(index, 8) * 35}ms"><div class="manage-emoji">${escapeHtml(dish.emoji || "🍽️")}</div><div><div class="manage-name">${escapeHtml(dish.name)}</div><div class="manage-meta">${escapeHtml(dish.category)} · ${money(dish.price)}</div></div><span class="availability ${dish.available ? "on" : "off"}">${dish.available ? "Disponible" : "Indisponible"}</span>${isAdmin ? `<button class="button secondary small" data-toggle-dish="${escapeHtml(dish.id)}">${dish.available ? "Masquer" : "Activer"}</button>` : ""}</div>`).join("");
       const urlInput = document.getElementById("public-app-url");
       urlInput.value = state.publicUrl || "";
-      document.getElementById("manage-tables").innerHTML = state.tables.length ? state.tables.map((table, index) => {
+
+      const query = tableSearchQuery.trim().toLowerCase();
+      const filteredTables = state.tables.filter(table => {
+        if (!query) return true;
+        const idMatch = table.id.toLowerCase().includes(query);
+        const nameMatch = table.name.toLowerCase().includes(query);
+        const numMatch = table.id.match(/\d+/);
+        const numberMatch = numMatch && numMatch[0].replace(/^0+/, "") === query.replace(/^0+/, "");
+        return idMatch || nameMatch || numberMatch;
+      });
+
+      document.getElementById("manage-tables").innerHTML = filteredTables.length ? filteredTables.map((table, index) => {
         const link = tableUrl(table);
         const qr = link ? `<img class="table-qr" src="/api/qr?data=${encodeURIComponent(link)}" alt="QR code de ${escapeHtml(table.name)}">` : '<div class="qr-placeholder">À générer après publication</div>';
-        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability on" style="align-self:center;margin-right:6px;">Disponible</span>${isAdmin ? `<button class="button secondary small" disabled>Fixe</button>` : ""}<button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
-      }).join("") : '<div class="empty-state">Aucune table configurée.</div>';
+        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability on" style="align-self:center;margin-right:6px;">Disponible</span>${isAdmin ? `<button class="button secondary small" disabled>Fixe</button>` : ""}<button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-view-table-details="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Détails QR</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
+      }).join("") : '<div class="empty-state">Aucune table ne correspond à votre recherche.</div>';
     }
     async function setOrderStatus(orderId, status) {
       try {
@@ -949,8 +1017,9 @@
       const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
       if (!lines.length) return;
       
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const selectedTableId = urlTableParam || document.getElementById("table-select").value;
+      const rawTableParam = new URLSearchParams(window.location.search).get("table");
+      const resolvedTableId = resolveTableId(rawTableParam);
+      const selectedTableId = resolvedTableId || document.getElementById("table-select").value;
       const table = state.tables.find(item => item.id === selectedTableId);
       if (!table) {
         showToast("Sélectionnez une table valide.");
@@ -1181,7 +1250,7 @@
       const input = document.getElementById("public-app-url");
       const url = normalizePublicUrl(input.value);
       if (!url) {
-        showToast("Saisissez une adresse publique valide commençant par https://.");
+        showToast("Saisissez une adresse publique valide commençant par http:// ou https://.");
         return;
       }
       state.publicUrl = url;
@@ -1211,6 +1280,28 @@
         showToast("Copie automatique indisponible. Le lien de la table est : " + link);
       }
     }
+    function viewTableDetails(id) {
+      const table = state.tables.find(item => item.id === id);
+      if (!table) return;
+      const link = tableUrl(table);
+      if (!link) {
+        showToast("Enregistrez l’URL publique du site pour afficher les détails de la table.");
+        return;
+      }
+      const qrImage = "/api/qr?data=" + encodeURIComponent(link);
+      document.getElementById("overlay-root").innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="table-details-title">
+            <h2 id="table-details-title">${escapeHtml(table.name)}</h2>
+            <p>ID technique : <strong>${escapeHtml(table.id)}</strong></p>
+            <div style="margin: 15px auto; display: flex; justify-content: center;">
+              <img src="${escapeHtml(qrImage)}" alt="QR code ${escapeHtml(table.name)}" style="width: 180px; height: 180px; border: 1px solid var(--line); border-radius: 8px; padding: 5px; background: #fff;">
+            </div>
+            <p style="font-size: 10px; overflow-wrap: anywhere; margin-bottom: 15px;">${escapeHtml(link)}</p>
+            <button class="button secondary" style="width:100%" id="close-confirmation">Fermer</button>
+          </div>
+        </div>`;
+    }
     function printTable(id) {
       const table = state.tables.find(item => item.id === id);
       if (!table) return;
@@ -1232,6 +1323,12 @@
       document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dish-form-title"><h2 id="dish-form-title">Ajouter un plat</h2><p>Il apparaîtra dans le menu client dès sa création.</p><form id="dish-form"><div class="field" style="text-align:left"><label for="dish-name-input">Nom du plat</label><input id="dish-name-input" maxlength="60" required placeholder="Ex. Poulet du chef"></div><div class="form-row"><div class="field" style="text-align:left"><label for="dish-price-input">Prix (FCFA)</label><input id="dish-price-input" type="number" min="1" step="1" required placeholder="3500"></div><div class="field" style="text-align:left"><label for="dish-category-input">Catégorie</label><select id="dish-category-input"><option>Nos plats</option><option>Entrées</option><option>Accompagnements</option><option>Boissons</option><option>Desserts</option></select></div></div><div class="field" style="text-align:left"><label for="dish-description-input">Description</label><input id="dish-description-input" maxlength="120" placeholder="Quelques mots sur le plat"></div><button class="button" style="width:100%" type="submit">Ajouter à la carte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
       document.getElementById("dish-name-input").focus();
     }
+    document.addEventListener("input", event => {
+      if (event.target.id === "table-search-input") {
+        tableSearchQuery = event.target.value;
+        renderManagement();
+      }
+    });
     document.addEventListener("click", event => {
       const target = event.target.closest("button");
       if (!target) {
@@ -1259,6 +1356,7 @@
       if (target.dataset.status) setOrderStatus(target.dataset.status, target.dataset.next);
       if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
       if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
+      if (target.dataset.viewTableDetails) viewTableDetails(target.dataset.viewTableDetails);
       if (target.dataset.printTable) printTable(target.dataset.printTable);
       if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);
       if (target.dataset.rejectSignup) rejectStaffSignup(target.dataset.rejectSignup);

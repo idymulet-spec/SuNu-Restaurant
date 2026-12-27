@@ -112,7 +112,8 @@ database.exec(`
   );
   CREATE TABLE IF NOT EXISTS restaurant_tables (
     id TEXT PRIMARY KEY,
-    name TEXT NOT NULL
+    name TEXT NOT NULL,
+    available INTEGER NOT NULL CHECK (available IN (0, 1)) DEFAULT 1
   );
   CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS orders (
@@ -155,6 +156,11 @@ if (!userColumns.some(c => c.name === 'active')) {
   database.exec("ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1");
 }
 
+const tableColumns = database.prepare("PRAGMA table_info(restaurant_tables)").all();
+if (!tableColumns.some(c => c.name === 'available')) {
+  database.exec("ALTER TABLE restaurant_tables ADD COLUMN available INTEGER NOT NULL DEFAULT 1");
+}
+
 const orderColumns = database.prepare("PRAGMA table_info(orders)").all();
 if (!orderColumns.some(c => c.name === 'payment_method')) {
   database.exec("ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash'");
@@ -176,8 +182,8 @@ if (database.prepare("SELECT COUNT(*) AS count FROM dishes").get().count === 0) 
 
 const ensureRestaurantTables = database.transaction(() => {
   const saveTable = database.prepare(`
-    INSERT INTO restaurant_tables (id, name) VALUES (?, ?)
-    ON CONFLICT(id) DO UPDATE SET name = excluded.name
+    INSERT INTO restaurant_tables (id, name, available) VALUES (?, ?, 1)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, available = 1
   `);
   const updateOrderTableNames = database.prepare("UPDATE orders SET table_name = ? WHERE table_id = ?");
   for (let number = 1; number <= 100; number += 1) {
@@ -362,6 +368,10 @@ function rateLimit(store, limit, windowMs, getKey = req => req.socket.remoteAddr
 
 function publicDish(row) {
   return { ...row, available: Boolean(row.available), popular: Boolean(row.popular) };
+}
+
+function publicTable(row) {
+  return { ...row, available: Boolean(row.available) };
 }
 
 function requireText(value, maxLength) {
@@ -561,6 +571,59 @@ app.post("/api/payments/cinetpay-notify", express.urlencoded({ extended: true })
   }
 });
 
+app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 15, 60 * 1000), (req, res) => {
+  try {
+    const { tableId, items, note = "" } = req.body;
+    if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
+      return res.status(400).json({ error: "Données de commande invalides." });
+    }
+    if (!/^T(?:0[1-9]|[1-9]\d|100)$/.test(tableId)) return res.status(400).json({ error: "Choisissez une table numérotée de 1 à 100." });
+    const table = database.prepare("SELECT id, name FROM restaurant_tables WHERE id = ?").get(tableId);
+    if (!table) return res.status(400).json({ error: "Table inconnue." });
+    const quantities = new Map();
+    for (const item of items) {
+      if (!item || !requireText(item.dishId, 80) || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 20) {
+        return res.status(400).json({ error: "Article ou quantité invalide." });
+      }
+      quantities.set(item.dishId, (quantities.get(item.dishId) || 0) + item.quantity);
+    }
+    if ([...quantities.values()].some(quantity => quantity > 20)) return res.status(400).json({ error: "Quantité maximale dépassée." });
+    const selectedDishes = [...quantities].map(([id, quantity]) => {
+      const dish = database.prepare("SELECT id, name, emoji, price FROM dishes WHERE id = ? AND available = 1").get(id);
+      return dish ? { ...dish, quantity } : null;
+    });
+    if (selectedDishes.some(dish => !dish)) return res.status(400).json({ error: "Un plat est indisponible. Actualisez le menu." });
+    const total = selectedDishes.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    if (!Number.isSafeInteger(total) || total <= 0) return res.status(400).json({ error: "Montant de commande invalide." });
+    const orderId = randomUUID();
+    const trackingToken = randomBytes(32).toString("hex");
+    const trackingTokenHash = createHash("sha256").update(trackingToken).digest("hex");
+    const createdAt = Date.now();
+    const transaction = database.transaction(() => {
+      const nextOrderRow = database.prepare("SELECT value FROM metadata WHERE key = 'next_order'").get();
+      const nextOrder = nextOrderRow ? nextOrderRow.value : 1;
+      const number = String(nextOrder).padStart(3, "0");
+      database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
+      database.prepare(`
+        INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note)
+        VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?)
+      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim());
+      const insertItem = database.prepare("INSERT INTO order_items (order_id, dish_id, name, emoji, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
+      for (const item of selectedDishes) {
+        insertItem.run(orderId, item.id, item.name, item.emoji, item.quantity, item.price);
+      }
+      database.prepare("INSERT INTO order_tracking_tokens (order_id, token_hash) VALUES (?, ?)").run(orderId, trackingTokenHash);
+      database.prepare("INSERT INTO order_status_history (order_id, status, changed_at, role) VALUES (?, 'nouvelle', ?, 'client')").run(orderId, createdAt);
+      return number;
+    });
+    const number = transaction();
+    res.status(201).json({ id: orderId, number, tableName: table.name, total, createdAt, trackingToken });
+  } catch (e) {
+    console.error("Erreur dans /api/orders:", e);
+    res.status(500).json({ error: "Erreur serveur lors de la création de la commande." });
+  }
+});
+
 app.get("/api/session", (req, res) => {
   const session = getSession(req, res, true);
   const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
@@ -574,11 +637,18 @@ app.get("/api/session", (req, res) => {
 app.get("/api/bootstrap", (req, res) => {
   const dishes = database.prepare("SELECT id, name, category, description, price, emoji, available, popular FROM dishes ORDER BY rowid").all().map(publicDish);
   const tables = database.prepare(`
-    SELECT id, name FROM restaurant_tables
+    SELECT id, name, available FROM restaurant_tables
     WHERE (id GLOB 'T[0-9][0-9]' AND id <> 'T00') OR id = 'T100'
     ORDER BY CAST(SUBSTR(id, 2) AS INTEGER)
-  `).all();
+  `).all().map(publicTable);
   res.json({ dishes, tables });
+});
+
+app.patch("/api/tables/:id", requireCsrf, requireRole("admin", "service"), (req, res) => {
+  if (typeof req.body.available !== "boolean") return res.status(400).json({ error: "Disponibilité de table invalide." });
+  const result = database.prepare("UPDATE restaurant_tables SET available = ? WHERE id = ?").run(Number(req.body.available), req.params.id);
+  if (!result.changes) return res.status(404).json({ error: "Table introuvable." });
+  res.json({ id: req.params.id, available: req.body.available });
 });
 
 app.post("/api/staff-signups", requireCsrf, rateLimit(staffSignupAttempts, 5, 60 * 60 * 1000), async (req, res, next) => {
@@ -853,8 +923,11 @@ app.get("/api/qr", rateLimit(qrAttempts, 60, 60 * 1000), async (req, res, next) 
     } catch (error) {
       return res.status(400).json({ error: "Adresse QR invalide." });
     }
-    if (url.protocol !== "https:" || url.username || url.password) {
-      return res.status(400).json({ error: "L’adresse QR doit utiliser HTTPS." });
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return res.status(400).json({ error: "L’adresse QR doit utiliser http: ou https:." });
+    }
+    if (url.username || url.password) {
+      return res.status(400).json({ error: "L’adresse QR ne doit pas contenir d'authentification." });
     }
     const image = await QRCode.toBuffer(url.toString(), { type: "png", width: 240, margin: 1 });
     res.type("png").send(image);
