@@ -555,7 +555,7 @@
           wrap.innerHTML = '<div class="empty-state">Aucun message de contact enregistré pour le moment.</div>';
           return;
         }
-        wrap.innerHTML = `<table><thead><tr><th>Nom</th><th>Prénom</th><th>Email</th><th>Téléphone</th><th>Message</th><th>Date</th></tr></thead><tbody>${submissions.map(s => `<tr><td class="table-strong">${escapeHtml(s.name)}</td><td>${escapeHtml(s.surname)}</td><td>${escapeHtml(s.email)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.text)}</td><td>${new Date(s.createdAt).toLocaleString("fr-FR")}</td></tr>`).join("")}</tbody></table>`;
+        wrap.innerHTML = `<table><thead><tr><th>Nom Complet</th><th>Email</th><th>Téléphone</th><th>Message</th><th>Date</th></tr></thead><tbody>${submissions.map(s => `<tr><td class="table-strong">${escapeHtml(s.surname)} ${escapeHtml(s.name)}</td><td>${escapeHtml(s.email)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.text)}</td><td>${new Date(s.createdAt).toLocaleString("fr-FR")}</td></tr>`).join("")}</tbody></table>`;
       } catch (e) {
         console.error("Erreur chargement historique contact:", e);
         wrap.innerHTML = '<div class="empty-state">Erreur lors du chargement de l’historique.</div>';
@@ -819,8 +819,15 @@
           tableDisplayElem.hidden = false;
         }
       } else {
-        if (tableSelectElem) tableSelectElem.hidden = false;
-        if (tableDisplayElem) tableDisplayElem.hidden = true;
+        if (tableSelectElem) tableSelectElem.hidden = Boolean(urlTableParam);
+        if (tableDisplayElem) {
+          if (urlTableParam && selectedTableObj) {
+            tableDisplayElem.textContent = `📍 ${selectedTableObj.name} (Attribuée par QR Code)`;
+            tableDisplayElem.hidden = false;
+          } else {
+            tableDisplayElem.hidden = true;
+          }
+        }
       }
 
       renderCart();
