@@ -901,7 +901,7 @@
       if (!container) return;
       container.innerHTML = state.tables.length ? `<table><thead><tr><th>Table</th><th>Statut actuel</th><th>Action</th></tr></thead><tbody>${state.tables.map(table => {
         const isOccupied = table.status === "occupied";
-        return `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td><span class="status ${isOccupied ? 'nouvelle' : 'servie'}">${isOccupied ? 'Occupée' : 'Disponible'}</span></td><td>${isOccupied ? `<button class="button small" data-free-table="${escapeHtml(table.id)}" onclick="freeTable('${escapeHtml(table.id)}')">Libérer la table</button>` : '<span class="muted">Aucune action</span>'}</td></tr>`;
+        return `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td><span class="status ${isOccupied ? 'nouvelle' : 'servie'}">${isOccupied ? 'Occupée' : 'Disponible'}</span></td><td>${isOccupied ? `<button class="button small" data-free-table="${escapeHtml(table.id)}">Libérer la table</button>` : '<span class="muted">Aucune action</span>'}</td></tr>`;
       }).join("")}</tbody></table>` : '<div class="empty-state">Aucune table disponible.</div>';
     }
     async function freeTable(tableId) {

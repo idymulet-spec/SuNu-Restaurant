@@ -689,8 +689,13 @@ app.patch("/api/tables/:id/status", requireCsrf, requireRole("admin", "service")
   if (status !== "available" && status !== "occupied") {
     return res.status(400).json({ error: "Statut de table invalide." });
   }
-  const result = database.prepare("UPDATE restaurant_tables SET status = ? WHERE id = ?").run(status, req.params.id);
-  if (!result.changes) return res.status(404).json({ error: "Table introuvable." });
+  const transaction = database.transaction(() => {
+    database.prepare("UPDATE restaurant_tables SET status = ? WHERE id = ?").run(status, req.params.id);
+    if (status === 'available') {
+      database.prepare("UPDATE restaurant_tables SET available = 1 WHERE id = ?").run(req.params.id);
+    }
+  });
+  transaction();
   res.json({ id: req.params.id, status });
 });
 
