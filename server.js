@@ -628,22 +628,12 @@ app.post("/api/payments/cinetpay-notify", express.urlencoded({ extended: true })
 
 app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 15, 60 * 1000), (req, res) => {
   try {
-    const session = getSession(req, res);
-    if (!session || !session.userId) {
-      return res.status(401).json({ error: "Connexion requise pour passer une commande." });
-    }
-    const user = database.prepare("SELECT first_name, last_name, phone, email FROM users WHERE id = ?").get(session.userId);
-    if (!user || !user.first_name || !user.last_name || !user.phone) {
-      return res.status(400).json({ error: "Informations personnelles incomplètes dans le profil." });
-    }
-    const firstName = user.first_name;
-    const lastName = user.last_name;
-    const phone = user.phone;
-    const email = user.email;
-
-    const { tableId, items, note = "" } = req.body;
+    const { tableId, items, note = "", firstName, lastName, email, phone } = req.body;
     if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
       return res.status(400).json({ error: "Données de commande invalides." });
+    }
+    if (!requireText(firstName, 50) || !requireText(lastName, 50) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "") || !requireText(phone, 30)) {
+      return res.status(400).json({ error: "Informations de contact client invalides ou incomplètes." });
     }
     if (!/^T(?:0[1-9]|[1-9]\d|100)$/.test(tableId)) return res.status(400).json({ error: "Choisissez une table numérotée de 1 à 100." });
     const table = database.prepare("SELECT id, name FROM restaurant_tables WHERE id = ?").get(tableId);
@@ -675,7 +665,7 @@ app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 15, 60 * 1000), (r
       database.prepare(`
         INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, first_name, last_name, email, phone)
         VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?, ?, ?)
-      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), firstName, lastName, email, phone);
+      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), firstName.trim(), lastName.trim(), email.trim(), phone.trim());
       
       database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(table.id);
 

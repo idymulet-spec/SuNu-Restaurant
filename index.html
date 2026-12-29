@@ -153,6 +153,9 @@
     .cart-total { display: flex; justify-content: space-between; padding: 14px 0; margin-top: 9px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 750; }
     .cart-submit { width: 100%; }
     .cart-footnote { margin: 9px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; }
+    .checkout-field { display: grid; gap: 4px; margin-bottom: 10px; }
+    .checkout-field label { font-size: 10px; font-weight: 650; color: var(--muted); }
+    .checkout-field input { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; }
     .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
     .stat-card { padding: 17px; background: #fff; border: 1px solid var(--line); border-radius: 12px; animation: rise-in .4s ease both; animation-delay: var(--stagger, 0ms); transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
     .stat-card:hover { border-color: #e7bd95; box-shadow: var(--shadow); transform: translateY(-3px); }
@@ -389,7 +392,7 @@
           </div>
         </section>
         <section class="page" id="page-menu">
-          <div class="page-heading"><div><div class="eyebrow">Le Bon Goût · votre table</div><h1>Menu & commande</h1><p class="subtitle">Choisissez vos plats et envoyez votre commande directement en cuisine, sans compte.</p></div><button class="button secondary small" data-page="client">← Retour à l’accueil</button></div>
+          <div class="page-heading"><div><div class="eyebrow">Le Bon Goût · votre table</div><h1>Menu & commande</h1><p class="subtitle">Choisissez vos plats et envoyez votre commande directement en cuisine.</p></div><button class="button secondary small" data-page="client">← Retour à l’accueil</button></div>
           <section class="panel customer-tracking" id="customer-tracking" hidden>
             <div class="panel-heading"><div id="suiviDesCommandes"><h2>Suivi des commandes</h2><p id="customer-tracking-message">Mise à jour automatique, sans compte.</p></div><button class="button secondary small" data-refresh-tracking>Actualiser</button></div>
             <div class="tracking-list" id="tracking-list"></div>
@@ -405,6 +408,12 @@
               <div id="selected-table-display" class="selected-table-badge" hidden></div>
               <div class="cart-items" id="cart-items"></div>
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
+              <div class="checkout-fields" id="checkout-fields" style="margin-top:15px; border-top:1px solid #e9ded3; padding-top:15px">
+                <div class="checkout-field"><label>Prénom</label><input type="text" id="order-firstname" required></div>
+                <div class="checkout-field"><label>Nom</label><input type="text" id="order-lastname" required></div>
+                <div class="checkout-field"><label>Email</label><input type="email" id="order-email" required></div>
+                <div class="checkout-field"><label>Téléphone</label><input type="tel" id="order-phone" required></div>
+              </div>
               <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
               <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="false">→</span></button>
               <p class="cart-footnote">Paiement sur place à la livraison ou au comptoir.</p>
@@ -454,7 +463,7 @@
         </section>
         <section class="page" id="page-manage">
           <div class="page-heading"><div><div class="eyebrow">Configuration</div><h1>Votre restaurant</h1><p class="subtitle">Gérez votre carte et les tables de votre salle en un seul endroit.</p></div></div>
-          <div class="panel" style="margin-bottom:16px"><div class="panel-heading"><div><h2>Adresse publique & QR codes</h2><p>Indiquez l’adresse de votre site une fois celui-ci hébergé.</p></div></div><p class="access-note">Les QR codes ouvrent l’accueil du restaurant avec la table déjà sélectionnée. Le client entre ensuite dans le menu pour consulter les produits et commander sans compte. L’adresse doit être accessible depuis les téléphones des clients ; une adresse locale ou un fichier de votre ordinateur ne fonctionnera pas.</p><form class="access-form" id="public-url-form"><div class="field" style="margin:0"><label for="public-app-url">URL publique du menu</label><input id="public-app-url" type="url" placeholder="https://mon-restaurant.fr" maxlength="300" autocomplete="url" required></div><button class="button" type="submit">Enregistrer l’adresse</button></form></div>
+          <div class="panel" style="margin-bottom:16px"><div class="panel-heading"><div><h2>Adresse publique & QR codes</h2><p>Indiquez l’adresse de votre site une fois celui-ci hébergé.</p></div></div><p class="access-note">Les QR codes ouvrent l’accueil du restaurant avec la table déjà sélectionnée. L’adresse doit être accessible depuis les téléphones des clients ; une adresse locale ou un fichier de votre ordinateur ne fonctionnerait pas.</p><form class="access-form" id="public-url-form"><div class="field" style="margin:0"><label for="public-app-url">URL publique du menu</label><input id="public-app-url" type="url" placeholder="https://mon-restaurant.fr" maxlength="300" autocomplete="url" required></div><button class="button" type="submit">Enregistrer l’adresse</button></form></div>
           <div class="management-grid">
             <div class="panel"><div class="panel-heading"><div><h2>La carte</h2><p>Activez ou masquez un plat selon sa disponibilité.</p></div><button class="button small" id="add-dish-button">＋ Nouveau plat</button></div><div class="manage-list" id="manage-dishes"></div></div>
             <div class="panel"><div class="panel-heading"><div><h2>Tables 1 à 100</h2><p>Générez et imprimez le QR code de chaque table.</p></div></div><div id="manage-tables" style="margin-top:14px"></div></div>
@@ -527,7 +536,7 @@
           payload = JSON.parse(text);
         } catch (error) {
           if (!response.ok) {
-            const unavailable = new Error("Le serveur Node.js n’est pas déployé ou n’est pas joignable. Le site statique seul ne peut pas gérer les connexions ni traiter les commandes.");
+            const unavailable = new Error("Le serveur Node.js n’est pas déployé ou n’est pas joignable.");
             unavailable.status = response.status;
             throw unavailable;
           }
@@ -671,15 +680,12 @@
           const matchedTable = state.tables.find(t => t.id === initialTableParam);
           if (tableDisplayElem) {
             if (matchedTable && matchedTable.status === "occupied") {
-              tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
+              tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est occupée.`;
               tableDisplayElem.style.color = "#c85c4b";
               tableDisplayElem.style.background = "#fff7f5";
               tableDisplayElem.style.borderColor = "#f2ded9";
             } else {
-              tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
-              tableDisplayElem.style.color = "";
-              tableDisplayElem.style.background = "";
-              tableDisplayElem.style.borderColor = "";
+              tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name}` : `📍 Table ${escapeHtml(initialTableParam)}`;
             }
             tableDisplayElem.hidden = false;
           }
@@ -689,43 +695,11 @@
           refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
         }
       } catch (error) {
-        console.warn("Le serveur de commande n’est pas disponible ; affichage de la carte de secours.", error);
         state.dishes = fallbackDishes;
         state.tables = Array.from({ length: 100 }, (_, i) => ({ id: `T${String(i + 1).padStart(2, "0")}`, name: `Table ${i + 1}`, available: true, status: "available" }));
         state.orderingAvailable = false;
-        const initialTableParam = new URLSearchParams(window.location.search).get("table");
-        if (initialTableParam) {
-          currentPage = "menu";
-          setTimeout(() => {
-            const menuElem = document.getElementById("customer-menu");
-            if (menuElem) menuElem.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 100);
-        } else {
-          currentPage = homePageForCurrentUser();
-        }
-        const status = document.getElementById("service-status");
-        status.textContent = "Le serveur de commande est inaccessible. Le menu reste consultable, mais les commandes exigent le backend Node.js actif sur la même adresse que ce site. Une page statique GitHub Pages seule ne peut pas envoyer de commandes.";
-        status.hidden = false;
+        currentPage = homePageForCurrentUser();
         renderPage();
-        if (initialTableParam) {
-          const tableDisplayElem = document.getElementById("selected-table-display");
-          const matchedTable = state.tables.find(t => t.id === initialTableParam);
-          if (tableDisplayElem) {
-            if (matchedTable && matchedTable.status === "occupied") {
-              tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
-              tableDisplayElem.style.color = "#c85c4b";
-              tableDisplayElem.style.background = "#fff7f5";
-              tableDisplayElem.style.borderColor = "#f2ded9";
-            } else {
-              tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
-              tableDisplayElem.style.color = "";
-              tableDisplayElem.style.background = "";
-              tableDisplayElem.style.borderColor = "";
-            }
-            tableDisplayElem.hidden = false;
-          }
-          renderCart();
-        }
       }
     }
     function canAccessPage(page) {
@@ -744,7 +718,7 @@
         return;
       }
       if (!canAccessPage(page)) {
-        showToast("Connectez-vous avec un compte autorisé pour accéder à cet espace.");
+        showToast("Connexion autorisée requise.");
         return;
       }
       try {
@@ -790,9 +764,7 @@
       document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "page-" + currentPage));
       document.getElementById("breadcrumb").textContent = pageTitles[currentPage];
       renderNavigation();
-      if (currentPage === "menu") {
-        renderMenu();
-      }
+      if (currentPage === "menu") renderMenu();
       if (currentPage === "kitchen") renderKitchen();
       if (currentPage === "floor") {
         renderFloor();
@@ -800,30 +772,22 @@
       }
       if (currentPage === "dashboard") {
         renderDashboard();
-        if (state.user && state.user.role === "admin") {
-          loadContactHistory();
-        }
+        if (state.user && state.user.role === "admin") loadContactHistory();
       }
       if (currentPage === "manage") {
         renderManagement();
-        loadStaffMembers().catch(error => {
-          console.error("Impossible de charger les comptes de l’équipe.", error);
-          showToast(error.message);
-        });
+        loadStaffMembers().catch(error => showToast(error.message));
       }
     }
     async function loadStaffMembers() {
-      const [staff, pending] = await Promise.all([
-        apiRequest("/api/staff"),
-        apiRequest("/api/staff-signups")
-      ]);
+      const [staff, pending] = await Promise.all([apiRequest("/api/staff"), apiRequest("/api/staff-signups")]);
       state.staff = staff;
       state.pendingStaffSignups = pending;
       document.getElementById("staff-list").innerHTML = state.staff.length
         ? state.staff.map((member, index) => `<div class="staff-row" style="--stagger:${Math.min(index, 8) * 40}ms"><span class="staff-avatar" aria-hidden="true">${member.role === "kitchen" ? "♨" : "♧"}</span><span class="staff-email">${escapeHtml(member.email)}</span><span class="staff-role">${escapeHtml(roleLabels[member.role] || member.role)}</span></div>`).join("")
-        : '<div class="empty-state">Aucun compte de cuisinier ou de serveur pour le moment.</div>';
+        : '<div class="empty-state">Aucun compte.</div>';
       document.getElementById("pending-signup-list").innerHTML = state.pendingStaffSignups.length
-        ? state.pendingStaffSignups.map((signup, index) => `<div class="pending-signup-row" style="--stagger:${Math.min(index, 8) * 40}ms"><div><div class="staff-email">${escapeHtml(signup.email)}</div><div class="pending-signup-date">Demande reçue le ${new Date(signup.createdAt).toLocaleString("fr-FR")}</div></div><label class="sr-only" for="pending-role-${escapeHtml(signup.id)}">Rôle à attribuer à ${escapeHtml(signup.email)}</label><select id="pending-role-${escapeHtml(signup.id)}" aria-label="Rôle à attribuer à ${escapeHtml(signup.email)}"><option value="kitchen">Cuisine</option><option value="service">Service</option></select><button class="button small" data-approve-signup="${escapeHtml(signup.id)}">Valider</button><button class="button danger small" data-reject-signup="${escapeHtml(signup.id)}">Refuser</button></div>`).join("")
+        ? state.pendingStaffSignups.map((signup, index) => `<div class="pending-signup-row" style="--stagger:${Math.min(index, 8) * 40}ms"><div><div class="staff-email">${escapeHtml(signup.email)}</div><div class="pending-signup-date">Le ${new Date(signup.createdAt).toLocaleString("fr-FR")}</div></div><select id="pending-role-${escapeHtml(signup.id)}"><option value="kitchen">Cuisine</option><option value="service">Service</option></select><button class="button small" data-approve-signup="${escapeHtml(signup.id)}">Valider</button><button class="button danger small" data-reject-signup="${escapeHtml(signup.id)}">Refuser</button></div>`).join("")
         : '<div class="empty-state">Aucune inscription en attente.</div>';
     }
     function renderMenu() {
@@ -831,671 +795,158 @@
       if (!categories.includes(selectedCategory)) selectedCategory = "Tout";
       document.getElementById("categories").innerHTML = categories.map(category => `<button class="category-btn ${category === selectedCategory ? "active" : ""}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`).join("");
       const visible = state.dishes.filter(dish => selectedCategory === "Tout" || dish.category === selectedCategory);
-      document.getElementById("menu-count").textContent = `${visible.length} ${visible.length > 1 ? "délices" : "délice"}`;
+      document.getElementById("menu-count").textContent = `${visible.length} plat(s)`;
       document.getElementById("dish-grid").innerHTML = visible.length ? visible.map((dish, index) => `
         <article class="dish-card" style="--stagger:${Math.min(index, 8) * 45}ms">
           <div class="dish-image"><span>${escapeHtml(dish.emoji || "🍽️")}</span>${dish.popular ? '<span class="dish-tag">✦ Populaire</span>' : ""}</div>
-          <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible pour le moment</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" aria-label="Ajouter ${escapeHtml(dish.name)} au panier" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter au panier" : "Indisponible"}</button></div>
-        </article>`).join("") : '<div class="empty-state">Aucun plat dans cette catégorie pour le moment.</div>';
-      
-      const tableDisplayElem = document.getElementById("selected-table-display");
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-
-      if (urlTableParam) {
-        const matchedTable = state.tables.find(t => t.id === urlTableParam);
-        if (tableDisplayElem) {
-          if (matchedTable && matchedTable.status === "occupied") {
-            tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
-            tableDisplayElem.style.color = "#c85c4b";
-            tableDisplayElem.style.background = "#fff7f5";
-            tableDisplayElem.style.borderColor = "#f2ded9";
-          } else {
-            tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(urlTableParam)}`;
-            tableDisplayElem.style.color = "";
-            tableDisplayElem.style.background = "";
-            tableDisplayElem.style.borderColor = "";
-          }
-          tableDisplayElem.hidden = false;
-        }
-      } else {
-        if (tableDisplayElem) {
-          tableDisplayElem.hidden = true;
-        }
-      }
-
+          <div class="dish-info"><div class="dish-name-row"><div class="dish-name">${escapeHtml(dish.name)}</div><div class="dish-price">${money(dish.price)}</div></div><p class="dish-description">${escapeHtml(dish.description)}</p>${dish.available ? "" : '<p class="dish-unavailable">Indisponible</p>'}<button class="dish-add" data-add="${escapeHtml(dish.id)}" ${dish.available ? "" : "disabled"}>${dish.available ? "＋ Ajouter" : "Indisponible"}</button></div>
+        </article>`).join("") : '<div class="empty-state">Aucun plat.</div>';
       renderCart();
     }
     function renderCart(animate = false) {
       const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
-      const count = lines.reduce((sum, line) => sum + line.quantity, 0);
-      const badge = document.getElementById("cart-count");
-      badge.textContent = count;
-      if (animate) {
-        badge.classList.remove("pulse");
-        void badge.offsetWidth;
-        badge.classList.add("pulse");
-      }
+      document.getElementById("cart-count").textContent = lines.reduce((sum, line) => sum + line.quantity, 0);
       document.getElementById("cart-items").innerHTML = lines.length ? lines.map(({ dish, quantity }) => `
         <div class="cart-item"><div><div class="cart-item-name">${escapeHtml(dish.name)}</div><div class="cart-item-price">${money(dish.price * quantity)}</div></div>
-        <div class="quantity"><button aria-label="Retirer un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button aria-label="Ajouter un ${escapeHtml(dish.name)}" data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Votre panier est encore vide.<br>Choisissez un plat qui vous fait envie !';
+        <div class="quantity"><button data-quantity="${escapeHtml(dish.id)}" data-change="-1">−</button><span>${quantity}</span><button data-quantity="${escapeHtml(dish.id)}" data-change="1">+</button></div></div>`).join("") : '<div class="cart-empty"><span class="empty-icon">🍽️</span>Panier vide.';
       document.getElementById("cart-total").textContent = money(lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0));
-      
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      const submitButton = document.getElementById("submit-order");
-      const tableDisplayElem = document.getElementById("selected-table-display");
-      const matchedTable = urlTableParam ? state.tables.find(t => t.id === urlTableParam) : null;
-      const isOccupied = matchedTable && matchedTable.status === 'occupied';
-
-      if (isOccupied) {
-        if (tableDisplayElem) {
-          tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
-          tableDisplayElem.style.color = "#c85c4b";
-          tableDisplayElem.style.background = "#fff7f5";
-          tableDisplayElem.style.borderColor = "#f2ded9";
-          tableDisplayElem.hidden = false;
-        }
-        submitButton.disabled = true;
-        submitButton.title = "La table est occupée et non disponible pour de nouveaux clients.";
-      } else if (!urlTableParam) {
-        submitButton.disabled = true;
-        submitButton.title = "Veuillez scanner le QR code de votre table pour commander.";
-      } else {
-        submitButton.disabled = !lines.length || !state.orderingAvailable;
-        submitButton.title = "";
-      }
+      document.getElementById("submit-order").disabled = !lines.length || !state.orderingAvailable;
     }
     function renderKitchen() {
-      const columns = [
-        { status: "nouvelle", title: "Nouvelles", button: "Lancer la préparation", next: "preparation" },
-        { status: "preparation", title: "En préparation", button: "Marquer comme prête", next: "prete" }
-      ];
+      const columns = [{ status: "nouvelle", title: "Nouvelles", button: "Lancer", next: "preparation" }, { status: "preparation", title: "En préparation", button: "Prête", next: "prete" }];
       document.getElementById("kitchen-columns").innerHTML = columns.map(column => {
         const orders = state.orders.filter(order => order.status === column.status).sort((a, b) => a.createdAt - b.createdAt);
-        return `<div class="order-column"><div class="column-heading"><span class="column-dot"></span>${column.title}<span class="column-count">${orders.length}</span></div><div class="order-stack">${orders.length ? orders.map((order, index) => orderCard(order, column, index)).join("") : '<div class="empty-state">Tout est calme ici ✨</div>'}</div></div>`;
+        return `<div class="order-column"><div class="column-heading">${column.title} <span class="column-count">${orders.length}</span></div><div class="order-stack">${orders.map(order => orderCard(order, column)).join("")}</div></div>`;
       }).join("");
     }
-    function orderCard(order, column, index) {
-      const table = state.tables.find(item => item.id === order.tableId);
+    function orderCard(order, column) {
       const lines = order.items.map(item => `<div class="order-line"><strong>${item.quantity}×</strong> ${escapeHtml(item.name)}</div>`).join("");
-      return `<article class="order-card" style="--stagger:${Math.min(index, 8) * 55}ms"><div class="order-card-top"><div><div class="order-number">#${escapeHtml(order.number)}</div><div class="order-time">${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></div><span class="order-table">${escapeHtml(table ? table.name : order.tableName)}</span></div><div class="order-lines">${lines}</div>${order.note ? `<div class="order-note">💬 ${escapeHtml(order.note)}</div>` : ""}<div class="order-card-bottom"><span class="order-total">${money(order.total)}</span>${column.button ? `<button class="button small" data-status="${escapeHtml(order.id)}" data-next="${escapeHtml(column.next)}">${column.button} →</button>` : '<span class="status prete">À servir</span>'}</div></article>`;
+      return `<article class="order-card"><div class="order-card-top"><div><div class="order-number">#${escapeHtml(order.number)}</div><div class="order-time">${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</div></div><span class="order-table">${escapeHtml(order.tableName)}</span></div><div class="order-lines">${lines}</div><div class="order-card-bottom"><span class="order-total">${money(order.total)}</span>${column.button ? `<button class="button small" data-status="${escapeHtml(order.id)}" data-next="${escapeHtml(column.next)}">${column.button} →</button>` : '<span class="status prete">À servir</span>'}</div></article>`;
     }
     function renderFloor() {
-      const readyOrders = state.orders.filter(order => order.status === "prete").sort((a, b) => a.createdAt - b.createdAt);
-      document.getElementById("ready-count").textContent = `${readyOrders.length} ${readyOrders.length > 1 ? "prêtes" : "prête"}`;
-      document.getElementById("floor-table").innerHTML = readyOrders.length ? `<table><thead><tr><th>Commande</th><th>Table</th><th>Heure</th><th>Articles</th><th>Total</th><th>Statut</th><th></th></tr></thead><tbody>${readyOrders.map(order => {
-        const table = state.tables.find(item => item.id === order.tableId);
-        return `<tr><td class="table-strong">#${escapeHtml(order.number)}</td><td>${escapeHtml(table ? table.name : order.tableName)}</td><td>${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${order.items.reduce((sum, item) => sum + item.quantity, 0)} article(s)</td><td>${money(order.total)}</td><td><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></td><td><button class="button small" data-status="${escapeHtml(order.id)}" data-next="servie">Servie ✓</button></td></tr>`;
-      }).join("")}</tbody></table>` : '<div class="empty-state"><span class="empty-icon">🪑</span>Aucune commande prête à servir.<br>Elles apparaîtront ici dès que la cuisine les aura préparées.</div>';
+      const ready = state.orders.filter(order => order.status === "prete").sort((a, b) => a.createdAt - b.createdAt);
+      document.getElementById("floor-table").innerHTML = ready.length ? `<table><thead><tr><th>N°</th><th>Table</th><th>Total</th><th>Action</th></tr></thead><tbody>${ready.map(order => `<tr><td class="table-strong">#${escapeHtml(order.number)}</td><td>${escapeHtml(order.tableName)}</td><td>${money(order.total)}</td><td><button class="button small" data-status="${escapeHtml(order.id)}" data-next="servie">Servie ✓</button></td></tr>`).join("")}</tbody></table>` : '<div class="empty-state">Rien à servir.</div>';
     }
     function renderFloorTablesManagement() {
       const container = document.getElementById("floor-tables-management");
       if (!container) return;
-      container.innerHTML = state.tables.length ? `<table><thead><tr><th>Table</th><th>Statut actuel</th><th>Action</th></tr></thead><tbody>${state.tables.map(table => {
-        const isOccupied = table.status === "occupied";
-        return `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td><span class="status ${isOccupied ? 'nouvelle' : 'servie'}">${isOccupied ? 'Occupée' : 'Disponible'}</span></td><td>${isOccupied ? `<button class="button small" data-free-table="${escapeHtml(table.id)}">Libérer la table</button>` : '<span class="muted">Aucune action</span>'}</td></tr>`;
-      }).join("")}</tbody></table>` : '<div class="empty-state">Aucune table disponible.</div>';
+      container.innerHTML = `<table><thead><tr><th>Table</th><th>Statut</th><th>Action</th></tr></thead><tbody>${state.tables.map(table => `<tr><td class="table-strong">${escapeHtml(table.name)}</td><td>${table.status === "occupied" ? 'Occupée' : 'Disponible'}</td><td>${table.status === "occupied" ? `<button class="button small" data-free-table="${escapeHtml(table.id)}">Libérer</button>` : '-'}</td></tr>`).join("")}</tbody></table>`;
     }
-    async function freeTable(tableId) {
-      try {
-        await apiRequest(`/api/tables/${encodeURIComponent(tableId)}/status`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: "available" })
-        });
-        await refreshTables();
-        renderFloorTablesManagement();
-        showToast("Table libérée avec succès.");
-      } catch (error) {
-        showToast(error.message || "Erreur lors de la libération de la table.");
-      }
+    async function freeTable(id) {
+      await apiRequest(`/api/tables/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ status: "available" }) });
+      await refreshTables();
+      renderFloorTablesManagement();
     }
     async function freeAllTables() {
-      try {
-        const occupiedTables = state.tables.filter(t => t.status === "occupied");
-        await Promise.all(occupiedTables.map(t =>
-          apiRequest(`/api/tables/${encodeURIComponent(t.id)}/status`, {
-            method: "PATCH",
-            body: JSON.stringify({ status: "available" })
-          })
-        ));
-        await refreshTables();
-        renderFloorTablesManagement();
-        showToast("Toutes les tables ont été libérées avec succès.");
-      } catch (error) {
-        showToast(error.message || "Erreur lors de la libération de toutes les tables.");
-      }
+      for (const t of state.tables.filter(t => t.status === "occupied")) await freeTable(t.id);
     }
-    function statusLabel(status) { return ({ nouvelle: "Nouvelle", preparation: "En préparation", prete: "Prête à servir", servie: "Servie", annulee: "Annulée" })[status] || status; }
+    function statusLabel(status) { return ({ nouvelle: "Nouvelle", preparation: "Préparation", prete: "Prête", servie: "Servie" })[status] || status; }
     function renderDashboard() {
-      const today = new Date();
-      const todayOrders = state.orders.filter(order => new Date(order.createdAt).toDateString() === today.toDateString() && order.status !== "annulee");
-      const revenue = todayOrders.reduce((sum, order) => sum + order.total, 0);
-      const sold = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0);
-      const stats = [
-        ["Ventes du jour", money(revenue), "Commandes non annulées", "↗"],
-        ["Commandes", todayOrders.length, "Depuis le début du service", "▤"],
-        ["Plats commandés", sold, "Toutes commandes confondues", "♨"],
-        ["En préparation", getOrderCount("nouvelle") + getOrderCount("preparation"), "À traiter en cuisine", "◷"]
-      ];
-      document.getElementById("stats-grid").innerHTML = stats.map(([label, value, foot, icon], index) => `<div class="stat-card" style="--stagger:${index * 65}ms"><div class="stat-top"><span class="stat-label">${label}</span><span class="stat-icon">${icon}</span></div><div class="stat-value">${value}</div><div class="stat-foot">${foot}</div></div>`).join("");
+      const todayOrders = state.orders.filter(order => new Date(order.createdAt).toDateString() === new Date().toDateString() && order.status !== "annulee");
+      const rev = todayOrders.reduce((sum, order) => sum + order.total, 0);
+      document.getElementById("stats-grid").innerHTML = `
+        <div class="stat-card"><div class="stat-label">Ventes du jour</div><div class="stat-value">${money(rev)}</div></div>
+        <div class="stat-card"><div class="stat-label">Commandes</div><div class="stat-value">${todayOrders.length}</div></div>
+      `;
       const recent = [...state.orders].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
-      document.getElementById("recent-orders").innerHTML = recent.length ? `<table><thead><tr><th>Commande</th><th>Table</th><th>Heure</th><th>Total</th><th>Statut</th></tr></thead><tbody>${recent.map(order => {
-        const table = state.tables.find(item => item.id === order.tableId);
-        return `<tr><td class="table-strong">#${escapeHtml(order.number)}</td><td>${escapeHtml(table ? table.name : order.tableName)}</td><td>${new Date(order.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</td><td>${money(order.total)}</td><td><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span></td></tr>`;
-      }).join("")}</tbody></table>` : '<div class="empty-state">Les commandes validées apparaîtront ici.</div>';
-      const sales = {};
-      todayOrders.forEach(order => order.items.forEach(item => {
-        if (!sales[item.name]) sales[item.name] = { quantity: 0, revenue: 0, emoji: item.emoji };
-        sales[item.name].quantity += item.quantity;
-        sales[item.name].revenue += item.quantity * item.price;
-      }));
-      const popular = Object.entries(sales).sort((a, b) => b[1].quantity - a[1].quantity).slice(0, 5);
-      document.getElementById("popular-list").innerHTML = popular.length ? popular.map(([name, data]) => `<div class="popular-item"><div class="popular-emoji">${escapeHtml(data.emoji || "🍽️")}</div><div><div class="popular-name">${escapeHtml(name)}</div><div class="popular-count">${data.quantity} vendu${data.quantity > 1 ? "s" : ""}</div></div><div class="popular-revenue">${money(data.revenue)}</div></div>`).join("") : '<div class="empty-state">Les plats les plus commandés s’afficheront ici.</div>';
+      document.getElementById("recent-orders").innerHTML = `<table><tbody>${recent.map(o => `<tr><td>#${o.number}</td><td>${o.tableName}</td><td>${money(o.total)}</td></tr>`).join("")}</tbody></table>`;
     }
     function tableUrl(table) {
       const base = normalizePublicUrl(state.publicUrl);
       if (!base) return "";
       const url = new URL(base);
-      url.pathname = "/";
-      url.search = "";
-      url.hash = "";
       url.searchParams.set("table", table.id);
       return url.toString();
     }
     function normalizePublicUrl(value) {
       if (!value) return "";
       let url;
-      try {
-        url = new URL(value.trim());
-      } catch (error) {
-        return "";
-      }
+      try { url = new URL(value.trim()); } catch (e) { return ""; }
       if (url.protocol !== "https:") return "";
-      if (url.username || url.password) return "";
-      url.hash = "";
-      url.searchParams.delete("table");
       return url.toString();
     }
     function renderManagement() {
-      const isAdmin = state.user && state.user.role === "admin";
-      document.getElementById("manage-dishes").innerHTML = state.dishes.map((dish, index) => `<div class="manage-row" style="--stagger:${Math.min(index, 8) * 35}ms"><div class="manage-emoji">${escapeHtml(dish.emoji || "🍽️")}</div><div><div class="manage-name">${escapeHtml(dish.name)}</div><div class="manage-meta">${escapeHtml(dish.category)} · ${money(dish.price)}</div></div><span class="availability ${dish.available ? "on" : "off"}">${dish.available ? "Disponible" : "Indisponible"}</span>${isAdmin ? `<button class="button secondary small" data-toggle-dish="${escapeHtml(dish.id)}">${dish.available ? "Masquer" : "Activer"}</button>` : ""}</div>`).join("");
-      const urlInput = document.getElementById("public-app-url");
-      urlInput.value = state.publicUrl || "";
-      document.getElementById("manage-tables").innerHTML = state.tables.length ? state.tables.map((table, index) => {
-        const link = tableUrl(table);
-        const qr = link ? `<img class="table-qr" src="/api/qr?data=${encodeURIComponent(link)}" alt="QR code de ${escapeHtml(table.name)}">` : '<div class="qr-placeholder">À générer après publication</div>';
-        const isOccupied = table.status === "occupied";
-        const statusClass = isOccupied ? "occupied" : "on";
-        const statusText = isOccupied ? "Occupée (Unselectable)" : "Disponible";
-        return `<div class="table-manage-row" style="--stagger:${Math.min(index, 8) * 45}ms"><div>${qr}</div><div><div class="table-manage-name">${escapeHtml(table.name)}</div><div class="table-manage-link">${link ? `${escapeHtml(table.id)} · QR prêt à scanner` : `${escapeHtml(table.id)} · ajoutez l’URL publique ci-dessus`}</div></div><div class="table-actions"><span class="availability ${statusClass}" style="align-self:center;margin-right:6px;">${statusText}</span>${isAdmin ? `<button class="button secondary small" ${isOccupied ? "disabled" : ""} data-toggle-table-avail="${escapeHtml(table.id)}" data-avail="${table.available}">${table.available ? "Désactiver" : "Activer"}</button>` : ""}<button class="link-button" data-copy-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Copier le lien</button><button class="link-button" data-print-table="${escapeHtml(table.id)}" ${link ? "" : "disabled"}>Imprimer</button></div></div>`;
-      }).join("") : '<div class="empty-state">Aucune table configurée.</div>';
+      document.getElementById("manage-dishes").innerHTML = state.dishes.map(dish => `<div class="manage-row"><div>${dish.emoji}</div><div>${dish.name}</div><button class="button secondary small" data-toggle-dish="${dish.id}">${dish.available ? "Masquer" : "Activer"}</button></div>`).join("");
+      document.getElementById("public-app-url").value = state.publicUrl || "";
+      document.getElementById("manage-tables").innerHTML = state.tables.map(table => `<div class="table-manage-row"><div>${table.name}</div><button class="link-button" data-copy-table="${table.id}">Copier</button></div>`).join("");
     }
-    async function toggleTableAvailability(id, currentAvailable, tableStatus) {
-      if (state.user && state.user.role === 'admin' && tableStatus === 'occupied') {
-        showToast("L’administrateur ne peut pas assigner manuellement une table occupée.");
-        return;
-      }
-      try {
-        const result = await apiRequest(`/api/tables/${encodeURIComponent(id)}`, {
-          method: "PATCH",
-          body: JSON.stringify({ available: !currentAvailable })
-        });
-        const table = state.tables.find(t => t.id === id);
-        if (table) table.available = result.available;
-        await refreshTables();
-        renderManagement();
-      } catch (error) {
-        showToast(error.message);
-      }
+    async function toggleDishAvailability(id) {
+      const dish = state.dishes.find(d => d.id === id);
+      await apiRequest(`/api/dishes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ available: !dish.available }) });
+      await reloadBootstrap();
+      renderManagement();
     }
-    async function setOrderStatus(orderId, status) {
-      try {
-        await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/status`, { method: "POST", body: JSON.stringify({ status }) });
-        await refreshOrders();
-        renderPage();
-        const order = state.orders.find(item => item.id === orderId);
-        showToast(order ? `Commande #${order.number} · ${statusLabel(status).toLowerCase()}.` : "Statut de commande mis à jour.");
-      } catch (error) {
-        showToast(error.message);
-      }
+    async function setOrderStatus(id, status) {
+      await apiRequest(`/api/orders/${encodeURIComponent(id)}/status`, { method: "POST", body: JSON.stringify({ status }) });
+      await refreshOrders();
+      renderPage();
     }
     function updateQuantity(id, amount) {
-      const dish = state.dishes.find(item => item.id === id);
-      if (!dish || (amount > 0 && !dish.available)) return;
       cart[id] = (cart[id] || 0) + amount;
       if (cart[id] <= 0) delete cart[id];
-      renderCart(true);
-      if (amount > 0) showToast(`${dish.name} ajouté au panier.`);
+      renderCart();
     }
     async function submitOrder() {
-      if (!state.orderingAvailable) {
-        showToast("Le serveur de commande est indisponible. Votre commande n’a pas été envoyée.");
-        return;
-      }
-      const lines = Object.entries(cart).map(([id, quantity]) => ({ dish: state.dishes.find(item => item.id === id), quantity })).filter(line => line.dish);
-      if (!lines.length) return;
+      const lines = Object.entries(cart).map(([id, quantity]) => ({ dishId: id, quantity }));
+      const tableId = new URLSearchParams(window.location.search).get("table");
+      const firstName = document.getElementById("order-firstname").value.trim();
+      const lastName = document.getElementById("order-lastname").value.trim();
+      const email = document.getElementById("order-email").value.trim();
+      const phone = document.getElementById("order-phone").value.trim();
       
-      const urlTableParam = new URLSearchParams(window.location.search).get("table");
-      if (!urlTableParam) {
-        showToast("Veuillez scanner le QR code de votre table pour commander.");
+      if (!firstName || !lastName || !email || !phone) {
+        showToast("Veuillez remplir vos informations de contact.");
         return;
       }
-      const table = state.tables.find(item => item.id === urlTableParam) || { id: urlTableParam, name: `Table ${urlTableParam}` };
-      if (!table) {
-        showToast("Sélectionnez une table valide.");
-        return;
-      }
-      if (table.status === 'occupied') {
-        showToast("Cette table est actuellement occupée et non disponible pour de nouveaux clients.");
-        return;
-      }
-      if (lines.some(line => !line.dish.available)) {
-        showToast("Un plat de votre panier n’est plus disponible. Vérifiez votre sélection.");
-        return;
-      }
-
-      const button = document.getElementById("submit-order");
-      button.disabled = true;
       try {
-        const result = await apiRequest("/api/orders", {
+        await apiRequest("/api/orders", {
           method: "POST",
-          body: JSON.stringify({
-            tableId: table.id,
-            items: lines.map(({ dish, quantity }) => ({ dishId: dish.id, quantity })),
-            note: document.getElementById("order-note").value.trim()
-          })
+          body: JSON.stringify({ tableId, items: lines, note: document.getElementById("order-note").value.trim(), firstName, lastName, email, phone })
         });
-
-        const trackingSaved = rememberTrackingToken(result.trackingToken);
-        state.trackedOrders = [{
-          number: result.number,
-          tableName: table.name,
-          createdAt: result.createdAt,
-          updatedAt: result.createdAt,
-          status: "nouvelle",
-          items: lines.map(({ dish, quantity }) => ({ name: dish.name, quantity }))
-        }, ...state.trackedOrders.filter(order => order.number !== result.number)].slice(0, 20);
-        state.trackingError = "";
         cart = {};
-        document.getElementById("order-note").value = "";
-        renderPage();
-        renderCustomerTracking();
-        if (!trackingSaved) showToast("Commande envoyée. Le suivi restera disponible tant que cette page est ouverte.");
-        refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser le suivi client.", error));
-        document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmation-title"><div class="modal-icon">✓</div><h2 id="confirmation-title">C’est commandé !</h2><p>La cuisine prépare votre commande. Suivez son avancement ici, sans créer de compte.</p><div class="confirmation-number">Commande #${escapeHtml(result.number)}</div><p>${escapeHtml(table.name)} · ${money(result.total)}</p><button class="button" id="view-tracking">Suivre ma commande</button></div></div>`;
-      } catch (error) {
-        showToast(error.message);
-        button.disabled = false;
-      }
-    }
-    function openLoginForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="login-title"><h2 id="login-title">Connexion équipe</h2><p>Connectez-vous avec votre adresse e-mail et votre mot de passe. Aucun code de confirmation n’est demandé à la connexion.</p><form id="login-form"><div class="field" style="text-align:left"><label for="login-email">Adresse e-mail</label><input id="login-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="login-password">Mot de passe</label><div class="password-control"><input id="login-password" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left;display:flex;align-items:center;gap:8px;"><input type="checkbox" id="login-remember" style="min-height:auto;width:auto;"><label for="login-remember" style="margin:0;cursor:pointer;">Se souvenir de moi</label></div><button class="button" style="width:100%" type="submit">Se connecter</button></form><div id="g_id_onload" data-client_id="YOUR_GOOGLE_CLIENT_ID" data-login_uri="https://your.domain/api/auth/google" data-auto_prompt="false"></div><div class="g_id_signin" data-type="standard"></div>${state.adminSignupAvailable ? '<button class="button secondary" style="width:100%;margin-top:9px" id="create-admin-account">Créer le compte administrateur</button>' : '<button class="button secondary" style="width:100%;margin-top:9px" id="create-staff-account">S’inscrire dans l’équipe</button>'}<p id="staff-access-notice" hidden></p><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
-      document.getElementById("login-email").focus();
-    }
-    function openAdminSignupForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="admin-signup-title"><h2 id="admin-signup-title">Créer le compte administrateur</h2><p>Cette création unique est réservée aux identifiants configurés dans les variables privées du serveur.</p><form id="initial-admin-form"><div class="field" style="text-align:left"><label for="initial-admin-email">Adresse e-mail administrateur</label><input id="initial-admin-email" type="email" autocomplete="username" maxlength="254" required></div><div class="field" style="text-align:left"><label for="initial-admin-password">Mot de passe administrateur</label><div class="password-control"><input id="initial-admin-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="initial-admin-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="initial-admin-confirm-password">Confirmer le mot de passe</label><input id="initial-admin-confirm-password" type="password" autocomplete="new-password" minlength="5" maxlength="128" required></div><button class="button" style="width:100%" type="submit">Créer mon compte administrateur</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
-      document.getElementById("initial-admin-email").focus();
-    }
-    function openStaffSignupForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="staff-signup-title"><h2 id="staff-signup-title">Inscription équipe</h2><p>Créez votre accès avec votre e-mail et un mot de passe. L’administrateur examinera votre demande et attribuera votre rôle avant d’autoriser l’accès.</p><form id="staff-signup-form"><div class="field" style="text-align:left"><label for="signup-email">Adresse e-mail</label><input id="signup-email" type="email" autocomplete="email" maxlength="254" required></div><div class="field" style="text-align:left"><label for="signup-password">Mot de passe (8 à 128 caractères)</label><div class="password-control"><input id="signup-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button class="password-toggle" type="button" data-toggle-password="signup-password" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button></div></div><div class="field" style="text-align:left"><label for="signup-confirm-password">Confirmer le mot de passe</label><input id="signup-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div><button class="button" style="width:100%" type="submit">Envoyer ma demande</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="back-to-login">Retour à la connexion</button></div></div>`;
-      document.getElementById("signup-email").focus();
-    }
-    async function submitStaffSignup(form) {
-      const submit = form.querySelector('button[type="submit"]');
-      const email = document.getElementById("signup-email").value.trim().toLowerCase();
-      const password = document.getElementById("signup-password").value;
-      if (password !== document.getElementById("signup-confirm-password").value) {
-        showToast("Les mots de passe ne correspondent pas.");
-        return;
-      }
-      submit.disabled = true;
-      try {
-        const result = await apiRequest("/api/staff-signups", {
-          method: "POST",
-          body: JSON.stringify({ email, password })
-        });
-        closeModal();
-        showToast(result.message || "Demande envoyée. Attendez la validation de l’administrateur.");
-      } catch (error) {
-        showToast(error.message);
-        submit.disabled = false;
-      }
-    }
-    async function submitAdminSignup(form) {
-      const submit = form.querySelector('button[type="submit"]');
-      const password = document.getElementById("initial-admin-password").value;
-      if (password !== document.getElementById("initial-admin-confirm-password").value) {
-        showToast("Les mots de passe ne correspondent pas.");
-        return;
-      }
-      submit.disabled = true;
-      try {
-        const result = await apiRequest("/api/setup/admin", {
-          method: "POST",
-          body: JSON.stringify({
-            email: document.getElementById("initial-admin-email").value.trim(),
-            password
-          })
-        });
-        state.user = result.user;
-        state.csrfToken = result.csrfToken;
-        state.adminSignupAvailable = false;
-        currentPage = "dashboard";
-        closeModal();
-        renderPage();
-        showToast("Compte administrateur créé et connecté.");
-      } catch (error) {
-        showToast(error.message);
-        submit.disabled = false;
+        renderCart();
+        showToast("Commande envoyée !");
+        location.reload();
+      } catch (e) {
+        showToast(e.message);
       }
     }
     async function login(form) {
-      const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      const rememberCheckbox = document.getElementById("login-remember");
-      const remember = rememberCheckbox ? rememberCheckbox.checked : false;
-      try {
-        const user = await apiRequest("/api/login", {
-          method: "POST",
-          body: JSON.stringify({
-            email: document.getElementById("login-email").value.trim(),
-            password: document.getElementById("login-password").value,
-            remember
-          })
-        });
-        state.user = user.user;
-        state.csrfToken = user.csrfToken;
-        await refreshOrders();
-        currentPage = state.user.role === "kitchen" ? "kitchen" : state.user.role === "service" ? "floor" : "dashboard";
-        closeModal();
-        renderPage();
-        showToast("Connexion réussie.");
-      } catch (error) {
-        showToast(error.message);
-        submit.disabled = false;
-      }
+      const res = await apiRequest("/api/login", {
+        method: "POST",
+        body: JSON.stringify({ email: document.getElementById("login-email").value, password: document.getElementById("login-password").value })
+      });
+      state.user = res.user;
+      state.csrfToken = res.csrfToken;
+      location.reload();
     }
     async function logout() {
-      try {
-        await apiRequest("/api/logout", { method: "POST" });
-        state.user = null;
-        state.orders = [];
-        state.csrfToken = "";
-        const session = await apiRequest("/api/session");
-        state.csrfToken = session.csrfToken;
-        state.adminSignupAvailable = session.adminSignupAvailable;
-        currentPage = "client";
-        renderPage();
-        showToast("Vous êtes déconnecté.");
-      } catch (error) {
-        showToast(error.message);
-      }
+      await apiRequest("/api/logout", { method: "POST" });
+      location.reload();
     }
-    async function toggleDishAvailability(id) {
-      const dish = state.dishes.find(item => item.id === id);
-      if (!dish) return;
-      try {
-        const result = await apiRequest(`/api/dishes/${encodeURIComponent(id)}`, {
-          method: "PATCH",
-          body: JSON.stringify({ available: !dish.available })
-        });
-        dish.available = result.available;
-        if (!dish.available) delete cart[dish.id];
-        renderPage();
-      } catch (error) {
-        showToast(error.message);
-      }
-    }
-    async function createStaffAccount(form) {
-      const emailInput = document.getElementById("staff-email");
-      const passwordInput = document.getElementById("staff-password");
-      const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      try {
-        const member = await apiRequest("/api/staff", {
-          method: "POST",
-          body: JSON.stringify({
-            email: emailInput.value.trim(),
-            password: passwordInput.value,
-            role: document.getElementById("staff-role").value
-          })
-        });
-        form.reset();
-        await loadStaffMembers();
-        showToast(`Compte ${roleLabels[member.role].toLowerCase()} créé pour ${member.email}.`);
-      } catch (error) {
-        showToast(error.message);
-      } finally {
-        submit.disabled = false;
-      }
-    }
-    async function approveStaffSignup(id) {
-      const role = document.getElementById(`pending-role-${id}`).value;
-      try {
-        const member = await apiRequest(`/api/staff-signups/${encodeURIComponent(id)}/approve`, {
-          method: "POST",
-          body: JSON.stringify({ role })
-        });
-        await loadStaffMembers();
-        showToast(`Inscription validée : ${member.email} peut maintenant se connecter.`);
-      } catch (error) {
-        showToast(error.message);
-      }
-    }
-    async function rejectStaffSignup(id) {
-      if (!window.confirm("Refuser et supprimer cette demande d’inscription ?")) return;
-      try {
-        await apiRequest(`/api/staff-signups/${encodeURIComponent(id)}`, { method: "DELETE" });
-        await loadStaffMembers();
-        showToast("Demande d’inscription refusée.");
-      } catch (error) {
-        showToast(error.message);
-      }
-    }
-    async function reloadBootstrap() {
-      const bootstrap = await apiRequest("/api/bootstrap");
-      state.dishes = bootstrap.dishes;
-      state.tables = bootstrap.tables;
-    }
-    async function savePublicUrl() {
-      const input = document.getElementById("public-app-url");
-      const url = normalizePublicUrl(input.value);
-      if (!url) {
-        showToast("Saisissez une adresse publique valide commençant par https://.");
-        return;
-      }
-      state.publicUrl = url;
-      try {
-        localStorage.setItem(publicUrlStorageKey, url);
-        renderManagement();
-        showToast("Adresse enregistrée : les QR codes des tables sont prêts.");
-      } catch (error) {
-        console.error("Impossible d’enregistrer l’adresse publique.", error);
-        showToast("Impossible d’enregistrer l’adresse dans ce navigateur.");
-      }
+    function openLoginForm() {
+      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal"><h2>Connexion</h2><form id="login-form"><div class="field"><input type="email" id="login-email" placeholder="Email" required></div><div class="field"><input type="password" id="login-password" placeholder="Mot de passe" required></div><button class="button" type="submit">Se connecter</button></form><button class="button secondary" onclick="closeModal()">Fermer</button></div></div>`;
     }
     function closeModal() { document.getElementById("overlay-root").innerHTML = ""; }
-    async function copyTableLink(id) {
-      const table = state.tables.find(item => item.id === id);
-      if (!table) return;
-      const link = tableUrl(table);
-      if (!link) {
-        showToast("Enregistrez l’URL publique du site avant de partager un QR code.");
-        return;
-      }
-      try {
-        await navigator.clipboard.writeText(link);
-        showToast(`Lien de ${table.name} copié. Transformez-le en QR code pour l’imprimer.`);
-      } catch (error) {
-        console.error("Impossible de copier le lien de la table.", error);
-        showToast("Copie automatique indisponible. Le lien de la table est : " + link);
-      }
-    }
-    function printTable(id) {
-      const table = state.tables.find(item => item.id === id);
-      if (!table) return;
-      const link = tableUrl(table);
-      if (!link) {
-        showToast("Enregistrez l’URL publique du site avant d’imprimer un QR code.");
-        return;
-      }
-      const printWindow = window.open("", "_blank", "width=520,height=640");
-      if (!printWindow) {
-        showToast("Autorisez les fenêtres contextuelles pour imprimer la fiche.");
-        return;
-      }
-      const qrImage = "/api/qr?data=" + encodeURIComponent(link);
-      printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(table.name)} — Le Bon Goût</title><style>body{display:grid;min-height:90vh;place-items:center;margin:0;font:16px Arial,sans-serif;color:#29352a;text-align:center}.card{width:320px;padding:35px;border:1px solid #dfe4d8;border-radius:20px}.logo{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#496b45}.qr-code{display:block;width:170px;height:170px;margin:24px auto}.hint{color:#777;font-size:13px;line-height:1.6}.link{margin-top:20px;overflow-wrap:anywhere;font-size:10px}</style></head><body><main class="card"><div class="logo">✳ Le Bon Goût</div><h1>${escapeHtml(table.name)}</h1><img class="qr-code" src="${escapeHtml(qrImage)}" alt="QR code de ${escapeHtml(table.name)}" onerror="this.hidden=true;document.getElementById('qr-error').hidden=false"><p class="hint" id="qr-error" hidden>QR indisponible — vérifiez votre connexion internet.</p><p class="hint">Scannez pour découvrir notre menu<br>et commander à votre table.</p><p class="link">${escapeHtml(link)}</p></main><script>window.onload=()=>window.print()<\/script></body></html>`);
-      printWindow.document.close();
-    }
-    function openDishForm() {
-      document.getElementById("overlay-root").innerHTML = `<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="dish-form-title"><h2 id="dish-form-title">Ajouter un plat</h2><p>Il apparaîtra dans le menu client dès sa création.</p><form id="dish-form"><div class="field" style="text-align:left"><label for="dish-name-input">Nom du plat</label><input id="dish-name-input" maxlength="60" required placeholder="Ex. Poulet du chef"></div><div class="form-row"><div class="field" style="text-align:left"><label for="dish-price-input">Prix (FCFA)</label><input id="dish-price-input" type="number" min="1" step="1" required placeholder="3500"></div><div class="field" style="text-align:left"><label for="dish-category-input">Catégorie</label><select id="dish-category-input"><option>Nos plats</option><option>Entrées</option><option>Accompagnements</option><option>Boissons</option><option>Desserts</option></select></div></div><div class="field" style="text-align:left"><label for="dish-description-input">Description</label><input id="dish-description-input" maxlength="120" placeholder="Quelques mots sur le plat"></div><button class="button" style="width:100%" type="submit">Ajouter à la carte</button></form><button class="button secondary" style="width:100%;margin-top:9px" id="cancel-dish">Annuler</button></div></div>`;
-      document.getElementById("dish-name-input").focus();
-    }
-    document.addEventListener("click", event => {
-      const target = event.target.closest("button");
-      if (!target) {
-        if (event.target.classList.contains("modal-backdrop")) closeModal();
-        return;
-      }
-      if (target.dataset.togglePassword) {
-        const input = document.getElementById(target.dataset.togglePassword);
-        if (input) {
-          const revealPassword = input.type === "password";
-          input.type = revealPassword ? "text" : "password";
-          target.textContent = revealPassword ? "Masquer" : "Afficher";
-          target.setAttribute("aria-label", `${revealPassword ? "Masquer" : "Afficher"} le mot de passe`);
-          target.setAttribute("aria-pressed", String(revealPassword));
-        }
-        return;
-      }
-      if (target.dataset.page) navigateTo(target.dataset.page);
-      if (target.dataset.category) {
-        selectedCategory = target.dataset.category;
-        renderMenu();
-      }
-      if (target.dataset.add) updateQuantity(target.dataset.add, 1);
-      if (target.dataset.quantity) updateQuantity(target.dataset.quantity, Number(target.dataset.change));
-      if (target.dataset.status) setOrderStatus(target.dataset.status, target.dataset.next);
-      if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
-      if (target.dataset.toggleTableAvail) toggleTableAvailability(target.dataset.toggleTableAvail, target.dataset.avail === "true");
-      if (target.dataset.freeTable) {
-        freeTable(target.dataset.freeTable).then(() => { refreshTables(); renderManagement(); renderFloorTablesManagement(); });
-      }
-      if (target.id === "free-all-tables") {
-        freeAllTables().then(() => { refreshTables(); renderManagement(); renderFloorTablesManagement(); });
-      }
-      if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
-      if (target.dataset.printTable) printTable(target.dataset.printTable);
-      if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);
-      if (target.dataset.rejectSignup) rejectStaffSignup(target.dataset.rejectSignup);
-      if (target.id === "submit-order") submitOrder();
-      if (target.id === "login-button") openLoginForm();
-      if (target.id === "create-staff-account") openStaffSignupForm();
-      if (target.id === "create-admin-account") openAdminSignupForm();
-      if (target.id === "back-to-login") openLoginForm();
-      if (target.id === "reset-contact-history") {
-        resetContactHistory();
-      }
-      if (target.dataset.refreshTracking) {
-        refreshTrackedOrders().then(() => showToast("Suivi actualisé.")).catch(() => showToast("Impossible d’actualiser le suivi. Vérifiez votre connexion."));
-      }
-      if (target.id === "view-tracking") {
-        closeModal();
-        document.getElementById("customer-tracking").scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-      if (target.id === "close-confirmation" || target.id === "cancel-dish") {
-        closeModal();
-      }
-      if (target.id === "add-dish-button") openDishForm();
-      if (target.id === "logout-button") logout();
+    document.addEventListener("click", e => {
+      const t = e.target.closest("button");
+      if (!t) return;
+      if (t.dataset.page) navigateTo(t.dataset.page);
+      if (t.dataset.category) { selectedCategory = t.dataset.category; renderMenu(); }
+      if (t.dataset.add) updateQuantity(t.dataset.add, 1);
+      if (t.dataset.quantity) updateQuantity(t.dataset.quantity, Number(t.dataset.change));
+      if (t.dataset.status) setOrderStatus(t.dataset.status, t.dataset.next);
+      if (t.dataset.toggleDish) toggleDishAvailability(t.dataset.toggleDish);
+      if (t.dataset.freeTable) freeTable(t.dataset.freeTable);
+      if (t.id === "free-all-tables") freeAllTables();
+      if (t.id === "submit-order") submitOrder();
+      if (t.id === "login-button") openLoginForm();
+      if (t.id === "logout-button") logout();
     });
-    document.addEventListener("submit", async event => {
-      if (event.target.id === "customer-contact-form") {
-        event.preventDefault();
-        const name = document.getElementById("contact-name").value.trim();
-        const surname = document.getElementById("contact-surname").value.trim();
-        const email = document.getElementById("contact-email").value.trim();
-        const phone = document.getElementById("contact-phone").value.trim();
-        const text = document.getElementById("contact-text").value.trim();
-        try {
-          await apiRequest('/api/contact', {
-            method: 'POST',
-            body: JSON.stringify({ name, surname, email, phone, text })
-          });
-          event.target.reset();
-          showToast("Votre message a bien été envoyé !");
-          if (currentPage === "dashboard" && state.user && state.user.role === "admin") {
-            loadContactHistory();
-          }
-        } catch (e) {
-          showToast(e.message || "Erreur lors de l'envoi du message.");
-        }
-        return;
-      }
-      if (event.target.id === "login-form") {
-        event.preventDefault();
-        await login(event.target);
-        return;
-      }
-      if (event.target.id === "staff-signup-form") {
-        event.preventDefault();
-        await submitStaffSignup(event.target);
-        return;
-      }
-      if (event.target.id === "initial-admin-form") {
-        event.preventDefault();
-        await submitAdminSignup(event.target);
-        return;
-      }
-      if (event.target.id === "staff-form") {
-        event.preventDefault();
-        await createStaffAccount(event.target);
-        return;
-      }
-      if (event.target.id === "public-url-form") {
-        event.preventDefault();
-        await savePublicUrl();
-        return;
-      }
-      if (event.target.id !== "dish-form") return;
-      event.preventDefault();
-      const name = document.getElementById("dish-name-input").value.trim();
-      const price = Number(document.getElementById("dish-price-input").value);
-      if (!name || !Number.isSafeInteger(price) || price <= 0) {
-        showToast("Saisissez un nom et un prix valide en FCFA.");
-        return;
-      }
-      try {
-        await apiRequest("/api/dishes", {
-          method: "POST",
-          body: JSON.stringify({
-            name,
-            price,
-            category: document.getElementById("dish-category-input").value,
-            description: document.getElementById("dish-description-input").value.trim()
-          })
-        });
-        await reloadBootstrap();
-        closeModal();
-        renderPage();
-        showToast(`${name} a été ajouté à la carte.`);
-      } catch (error) {
-        showToast(error.message);
-      }
+    document.addEventListener("submit", e => {
+      if (e.target.id === "login-form") { e.preventDefault(); login(e.target); }
     });
-    document.addEventListener("keydown", event => { if (event.key === "Escape") closeModal(); });
-    document.getElementById("current-date").textContent = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" }).format(new Date());
     initializeApp();
-    setInterval(() => {
-      if (
-        document.visibilityState === "visible" &&
-        currentPage === "menu" &&
-        state.trackingTokens.length &&
-        (!state.trackedOrders.length || state.trackedOrders.some(order => order.status !== "servie"))
-      ) {
-        refreshTrackedOrders().catch(error => console.error("Impossible d’actualiser automatiquement le suivi client.", error));
-      }
-    }, 10000);
   </script>
 </body>
 </html>
