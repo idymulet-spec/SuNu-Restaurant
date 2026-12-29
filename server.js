@@ -834,6 +834,10 @@ app.post("/api/auth/google", requireCsrf, rateLimit(googleAuthAttempts, 10, 15 *
     }
 
     const email = payload.email.trim().toLowerCase();
+    const firstName = payload.given_name || "";
+    const lastName = payload.family_name || "";
+    const picture = payload.picture || "";
+
     let user = database.prepare("SELECT id, email, role FROM users WHERE email = ?").get(email);
 
     if (!user) {
@@ -849,7 +853,14 @@ app.post("/api/auth/google", requireCsrf, rateLimit(googleAuthAttempts, 10, 15 *
     }
 
     const csrfToken = createAuthenticatedSession(req, res, user, true, 30 * 24 * 60 * 60 * 1000);
-    res.json({ csrfToken, user: { email: user.email, role: user.role } });
+    res.json({
+      csrfToken,
+      user: { email: user.email, role: user.role },
+      firstName,
+      lastName,
+      email: payload.email,
+      picture
+    });
   } catch (error) {
     next(error);
   }
@@ -1061,10 +1072,11 @@ app.get("/", async (_req, res, next) => {
     const html = await readFile(path.join(root, "index.html"), "utf8");
     res.set("Content-Security-Policy", [
       "default-src 'self'",
-      `script-src 'self' 'nonce-${nonce}'`,
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data:",
-      "connect-src 'self' https://oauth2.googleapis.com",
+      `script-src 'self' 'nonce-${nonce}' https://accounts.google.com/gsi/client`,
+      "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+      "img-src 'self' data: https://*.googleusercontent.com",
+      "connect-src 'self' https://oauth2.googleapis.com https://accounts.google.com",
+      "frame-src https://accounts.google.com",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
