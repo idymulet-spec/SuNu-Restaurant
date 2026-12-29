@@ -148,9 +148,6 @@
     .quantity { display: flex; gap: 8px; align-items: center; }
     .quantity button { display: grid; width: 24px; height: 24px; place-items: center; color: var(--green-dark); background: #fff1e2; border: 0; border-radius: 6px; font-size: 14px; }
     .quantity span { min-width: 10px; font-size: 10px; font-weight: 700; text-align: center; }
-    .customer-fields { display: grid; gap: 8px; margin: 10px 0 14px; }
-    .customer-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .customer-input { width: 100%; min-height: 33px; padding: 6px 8px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; }
     .note-field { width: 100%; min-height: 54px; resize: vertical; padding: 9px 10px; margin-top: 5px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; font-size: 10px; }
     .note-field::placeholder { color: #a4a69e; }
     .cart-total { display: flex; justify-content: space-between; padding: 14px 0; margin-top: 9px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 750; }
@@ -407,16 +404,6 @@
               <div class="cart-heading"><h2>Votre commande</h2><span class="cart-badge" id="cart-count">0</span></div>
               <div id="selected-table-display" class="selected-table-badge" hidden></div>
               <div class="cart-items" id="cart-items"></div>
-              <div class="customer-fields">
-                <div class="customer-field-row">
-                  <input type="text" class="customer-input" id="client-firstname" placeholder="Prénom" required>
-                  <input type="text" class="customer-input" id="client-lastname" placeholder="Nom" required>
-                </div>
-                <div class="customer-field-row">
-                  <input type="email" class="customer-input" id="client-email" placeholder="Email" required>
-                  <input type="tel" class="customer-input" id="client-phone" placeholder="Téléphone (ex: 771234567)" required>
-                </div>
-              </div>
               <textarea class="note-field" id="order-note" placeholder="Une précision pour la cuisine ? (ex. sans piment)" aria-label="Remarque pour la cuisine"></textarea>
               <div class="cart-total"><span>Total à régler</span><span id="cart-total">0 FCFA</span></div>
               <button class="button cart-submit" id="submit-order">Envoyer en cuisine <span aria-hidden="false">→</span></button>
@@ -767,7 +754,9 @@
         }
         currentPage = page;
         renderPage();
-        if (page === "menu") document.getElementById("customer-menu").scrollIntoView({ behavior: "smooth", block: "start" });
+        if (page === "menu") {
+          document.getElementById("customer-menu").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       } catch (error) {
         showToast(error.message);
       }
@@ -801,7 +790,9 @@
       document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === "page-" + currentPage));
       document.getElementById("breadcrumb").textContent = pageTitles[currentPage];
       renderNavigation();
-      if (currentPage === "menu") renderMenu();
+      if (currentPage === "menu") {
+        renderMenu();
+      }
       if (currentPage === "kitchen") renderKitchen();
       if (currentPage === "floor") {
         renderFloor();
@@ -1100,15 +1091,6 @@
         showToast("Un plat de votre panier n’est plus disponible. Vérifiez votre sélection.");
         return;
       }
-      const firstName = document.getElementById("client-firstname").value.trim();
-      const lastName = document.getElementById("client-lastname").value.trim();
-      const email = document.getElementById("client-email").value.trim();
-      const phone = document.getElementById("client-phone").value.trim();
-
-      if (!firstName || !lastName || !email || !phone) {
-        showToast("Veuillez remplir tous les champs d'informations de contact client.");
-        return;
-      }
 
       const button = document.getElementById("submit-order");
       button.disabled = true;
@@ -1118,11 +1100,7 @@
           body: JSON.stringify({
             tableId: table.id,
             items: lines.map(({ dish, quantity }) => ({ dishId: dish.id, quantity })),
-            note: document.getElementById("order-note").value.trim(),
-            firstName,
-            lastName,
-            email,
-            phone
+            note: document.getElementById("order-note").value.trim()
           })
         });
 

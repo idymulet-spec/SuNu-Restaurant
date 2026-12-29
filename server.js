@@ -128,7 +128,11 @@ database.exec(`
     total INTEGER NOT NULL CHECK (total >= 0),
     note TEXT NOT NULL DEFAULT '',
     payment_method TEXT NOT NULL DEFAULT 'cash',
-    payment_status TEXT NOT NULL DEFAULT 'pending'
+    payment_status TEXT NOT NULL DEFAULT 'pending',
+    first_name TEXT NOT NULL DEFAULT '',
+    last_name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT ''
   );
   CREATE TABLE IF NOT EXISTS order_tracking_tokens (
     order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
@@ -181,6 +185,18 @@ if (!orderColumns.some(c => c.name === 'payment_method')) {
 }
 if (!orderColumns.some(c => c.name === 'payment_status')) {
   database.exec("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'pending'");
+}
+if (!orderColumns.some(c => c.name === 'first_name')) {
+  database.exec("ALTER TABLE orders ADD COLUMN first_name TEXT NOT NULL DEFAULT ''");
+}
+if (!orderColumns.some(c => c.name === 'last_name')) {
+  database.exec("ALTER TABLE orders ADD COLUMN last_name TEXT NOT NULL DEFAULT ''");
+}
+if (!orderColumns.some(c => c.name === 'email')) {
+  database.exec("ALTER TABLE orders ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+}
+if (!orderColumns.some(c => c.name === 'phone')) {
+  database.exec("ALTER TABLE orders ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
 }
 
 database.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_single_admin ON users (role) WHERE role = 'admin'");
@@ -312,7 +328,7 @@ function getSession(req, res, create = false, maxAge = 8 * 60 * 60 * 1000) {
   }
 
   if (session?.userId) {
-    session.user = database.prepare("SELECT id, email, role FROM users WHERE id = ?").get(session.userId);
+    session.user = database.prepare("SELECT id, email, role, first_name, last_name, phone FROM users WHERE id = ?").get(session.userId);
   }
   return session;
 }
@@ -404,6 +420,10 @@ function orderWithItems(order) {
     note: order.note,
     paymentMethod: order.payment_method,
     paymentStatus: order.payment_status,
+    firstName: order.first_name,
+    lastName: order.last_name,
+    email: order.email,
+    phone: order.phone,
     items: database.prepare("SELECT dish_id AS id, name, emoji, quantity, unit_price AS price FROM order_items WHERE order_id = ?").all(order.id)
   };
 }
@@ -477,9 +497,9 @@ app.post("/api/payments/initiate", requireCsrf, rateLimit(paymentAttempts, 15, 6
 
       database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
       database.prepare(`
-        INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, payment_method, payment_status)
-        VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?)
-      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), paymentMethod, paymentStatus);
+        INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, payment_method, payment_status, first_name, last_name, email, phone)
+        VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), paymentMethod, paymentStatus, customer.firstName, customer.lastName, customer.email, customer.phone);
 
       database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(table.id);
 
@@ -608,6 +628,19 @@ app.post("/api/payments/cinetpay-notify", express.urlencoded({ extended: true })
 
 app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 15, 60 * 1000), (req, res) => {
   try {
+    const session = getSession(req, res);
+    if (!session || !session.userId) {
+      return res.status(401).json({ error: "Connexion requise pour passer une commande." });
+    }
+    const user = database.prepare("SELECT first_name, last_name, phone, email FROM users WHERE id = ?").get(session.userId);
+    if (!user || !user.first_name || !user.last_name || !user.phone) {
+      return res.status(400).json({ error: "Informations personnelles incomplètes dans le profil." });
+    }
+    const firstName = user.first_name;
+    const lastName = user.last_name;
+    const phone = user.phone;
+    const email = user.email;
+
     const { tableId, items, note = "" } = req.body;
     if (!requireText(tableId, 20) || !Array.isArray(items) || items.length < 1 || items.length > 20 || typeof note !== "string" || note.length > 250) {
       return res.status(400).json({ error: "Données de commande invalides." });
@@ -640,9 +673,9 @@ app.post("/api/orders", requireCsrf, rateLimit(orderAttempts, 15, 60 * 1000), (r
       const number = String(nextOrder).padStart(3, "0");
       database.prepare("UPDATE metadata SET value = value + 1 WHERE key = 'next_order'").run();
       database.prepare(`
-        INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note)
-        VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?)
-      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim());
+        INSERT INTO orders (id, number, table_id, table_name, created_at, status, total, note, first_name, last_name, email, phone)
+        VALUES (?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?, ?, ?)
+      `).run(orderId, number, table.id, table.name, createdAt, total, note.trim(), firstName, lastName, email, phone);
       
       database.prepare("UPDATE restaurant_tables SET status = 'occupied' WHERE id = ?").run(table.id);
 
@@ -667,7 +700,7 @@ app.get("/api/session", (req, res) => {
   const adminExists = Boolean(database.prepare("SELECT 1 FROM users WHERE role = 'admin'").get());
   res.json({
     csrfToken: session.csrf,
-    user: session.user ? { email: session.user.email, role: session.user.role } : null,
+    user: session.user ? { email: session.user.email, role: session.user.role, firstName: session.user.first_name, lastName: session.user.last_name, phone: session.user.phone } : null,
     adminSignupAvailable: !adminExists
   });
 });
@@ -803,7 +836,7 @@ app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000),
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const remember = Boolean(req.body.remember);
-    const user = database.prepare("SELECT id, email, password_salt, password_hash, role FROM users WHERE email = ?").get(email);
+    const user = database.prepare("SELECT id, email, password_salt, password_hash, role, first_name, last_name, phone FROM users WHERE email = ?").get(email);
     const salt = user ? Buffer.from(user.password_salt, "hex") : Buffer.alloc(16);
     const expected = user ? Buffer.from(user.password_hash, "hex") : Buffer.alloc(64);
     const candidate = Buffer.from(await scrypt(password, salt, 64));
@@ -811,7 +844,7 @@ app.post("/api/login", requireCsrf, rateLimit(loginAttempts, 8, 15 * 60 * 1000),
       return res.status(401).json({ error: "Adresse courriel ou mot de passe incorrect." });
     }
     const csrfToken = createAuthenticatedSession(req, res, user, remember);
-    res.json({ csrfToken, user: { email: user.email, role: user.role } });
+    res.json({ csrfToken, user: { email: user.email, role: user.role, firstName: user.first_name, lastName: user.last_name, phone: user.phone } });
   } catch (error) {
     next(error);
   }
@@ -838,7 +871,7 @@ app.post("/api/auth/google", requireCsrf, rateLimit(googleAuthAttempts, 10, 15 *
     const lastName = payload.family_name || "";
     const picture = payload.picture || "";
 
-    let user = database.prepare("SELECT id, email, role FROM users WHERE email = ?").get(email);
+    let user = database.prepare("SELECT id, email, role, first_name, last_name, phone FROM users WHERE email = ?").get(email);
 
     if (!user) {
       const salt = randomBytes(16);
@@ -846,16 +879,20 @@ app.post("/api/auth/google", requireCsrf, rateLimit(googleAuthAttempts, 10, 15 *
       const hash = Buffer.from(await scrypt(randomPassword, salt, 64));
       const userId = randomUUID();
       database.prepare(`
-        INSERT INTO users (id, email, password_salt, password_hash, role)
-        VALUES (?, ?, ?, ?, 'service')
-      `).run(userId, email, salt.toString("hex"), hash.toString("hex"));
-      user = { id: userId, email, role: "service" };
+        INSERT INTO users (id, email, password_salt, password_hash, role, first_name, last_name)
+        VALUES (?, ?, ?, ?, 'service', ?, ?)
+      `).run(userId, email, salt.toString("hex"), hash.toString("hex"), firstName, lastName);
+      user = { id: userId, email, role: "service", first_name: firstName, last_name: lastName, phone: "" };
+    } else if ((!user.first_name || !user.last_name) && (firstName || lastName)) {
+      database.prepare("UPDATE users SET first_name = COALESCE(NULLIF(first_name, ''), ?), last_name = COALESCE(NULLIF(last_name, ''), ?) WHERE id = ?").run(firstName, lastName, user.id);
+      user.first_name = user.first_name || firstName;
+      user.last_name = user.last_name || lastName;
     }
 
     const csrfToken = createAuthenticatedSession(req, res, user, true, 30 * 24 * 60 * 60 * 1000);
     res.json({
       csrfToken,
-      user: { email: user.email, role: user.role },
+      user: { email: user.email, role: user.role, firstName: user.first_name, lastName: user.last_name, phone: user.phone },
       firstName,
       lastName,
       email: payload.email,
