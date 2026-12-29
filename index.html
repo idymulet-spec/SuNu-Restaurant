@@ -683,7 +683,17 @@
           const tableDisplayElem = document.getElementById("selected-table-display");
           const matchedTable = state.tables.find(t => t.id === initialTableParam);
           if (tableDisplayElem) {
-            tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
+            if (matchedTable && matchedTable.status === "occupied") {
+              tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
+              tableDisplayElem.style.color = "#c85c4b";
+              tableDisplayElem.style.background = "#fff7f5";
+              tableDisplayElem.style.borderColor = "#f2ded9";
+            } else {
+              tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
+              tableDisplayElem.style.color = "";
+              tableDisplayElem.style.background = "";
+              tableDisplayElem.style.borderColor = "";
+            }
             tableDisplayElem.hidden = false;
           }
           renderCart();
@@ -714,7 +724,17 @@
           const tableDisplayElem = document.getElementById("selected-table-display");
           const matchedTable = state.tables.find(t => t.id === initialTableParam);
           if (tableDisplayElem) {
-            tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
+            if (matchedTable && matchedTable.status === "occupied") {
+              tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
+              tableDisplayElem.style.color = "#c85c4b";
+              tableDisplayElem.style.background = "#fff7f5";
+              tableDisplayElem.style.borderColor = "#f2ded9";
+            } else {
+              tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(initialTableParam)}`;
+              tableDisplayElem.style.color = "";
+              tableDisplayElem.style.background = "";
+              tableDisplayElem.style.borderColor = "";
+            }
             tableDisplayElem.hidden = false;
           }
           renderCart();
@@ -833,10 +853,16 @@
       if (urlTableParam) {
         const matchedTable = state.tables.find(t => t.id === urlTableParam);
         if (tableDisplayElem) {
-          if (matchedTable) {
-            tableDisplayElem.textContent = `📍 ${matchedTable.name} (Attribuée par QR Code)`;
+          if (matchedTable && matchedTable.status === "occupied") {
+            tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
+            tableDisplayElem.style.color = "#c85c4b";
+            tableDisplayElem.style.background = "#fff7f5";
+            tableDisplayElem.style.borderColor = "#f2ded9";
           } else {
-            tableDisplayElem.textContent = `📍 Table ${escapeHtml(urlTableParam)}`;
+            tableDisplayElem.textContent = matchedTable ? `📍 ${matchedTable.name} (Attribuée par QR Code)` : `📍 Table ${escapeHtml(urlTableParam)}`;
+            tableDisplayElem.style.color = "";
+            tableDisplayElem.style.background = "";
+            tableDisplayElem.style.borderColor = "";
           }
           tableDisplayElem.hidden = false;
         }
@@ -865,7 +891,21 @@
       
       const urlTableParam = new URLSearchParams(window.location.search).get("table");
       const submitButton = document.getElementById("submit-order");
-      if (!urlTableParam) {
+      const tableDisplayElem = document.getElementById("selected-table-display");
+      const matchedTable = urlTableParam ? state.tables.find(t => t.id === urlTableParam) : null;
+      const isOccupied = matchedTable && matchedTable.status === 'occupied';
+
+      if (isOccupied) {
+        if (tableDisplayElem) {
+          tableDisplayElem.textContent = `⚠️ ${matchedTable.name} est actuellement occupée et indisponible pour un nouveau client.`;
+          tableDisplayElem.style.color = "#c85c4b";
+          tableDisplayElem.style.background = "#fff7f5";
+          tableDisplayElem.style.borderColor = "#f2ded9";
+          tableDisplayElem.hidden = false;
+        }
+        submitButton.disabled = true;
+        submitButton.title = "La table est occupée et non disponible pour de nouveaux clients.";
+      } else if (!urlTableParam) {
         submitButton.disabled = true;
         submitButton.title = "Veuillez scanner le QR code de votre table pour commander.";
       } else {
@@ -1050,6 +1090,10 @@
       const table = state.tables.find(item => item.id === urlTableParam) || { id: urlTableParam, name: `Table ${urlTableParam}` };
       if (!table) {
         showToast("Sélectionnez une table valide.");
+        return;
+      }
+      if (table.status === 'occupied') {
+        showToast("Cette table est actuellement occupée et non disponible pour de nouveaux clients.");
         return;
       }
       if (lines.some(line => !line.dish.available)) {
