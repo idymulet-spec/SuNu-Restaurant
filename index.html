@@ -427,7 +427,7 @@
           <div class="panel" style="margin-top: 20px;">
             <div class="panel-heading">
               <div><h2>Gestion des tables de la salle</h2><p>Libérez les tables occupées pour permettre de nouvelles commandes ou scans.</p></div>
-              <button class="button small" id="free-all-tables" onclick="freeAllTables()">Libérer toutes les tables</button>
+              <button class="button small" id="free-all-tables">Libérer toutes les tables</button>
             </div>
             <div class="table-wrap" id="floor-tables-management"></div>
           </div>
@@ -1041,6 +1041,7 @@
         });
         const table = state.tables.find(t => t.id === id);
         if (table) table.available = result.available;
+        await refreshTables();
         renderManagement();
       } catch (error) {
         showToast(error.message);
@@ -1377,8 +1378,12 @@
       if (target.dataset.status) setOrderStatus(target.dataset.status, target.dataset.next);
       if (target.dataset.toggleDish) toggleDishAvailability(target.dataset.toggleDish);
       if (target.dataset.toggleTableAvail) toggleTableAvailability(target.dataset.toggleTableAvail, target.dataset.avail === "true");
-      if (target.dataset.freeTable) freeTable(target.dataset.freeTable);
-      if (target.id === "free-all-tables") freeAllTables();
+      if (target.dataset.freeTable) {
+        freeTable(target.dataset.freeTable).then(() => { refreshTables(); renderManagement(); renderFloorTablesManagement(); });
+      }
+      if (target.id === "free-all-tables") {
+        freeAllTables().then(() => { refreshTables(); renderManagement(); renderFloorTablesManagement(); });
+      }
       if (target.dataset.copyTable) copyTableLink(target.dataset.copyTable);
       if (target.dataset.printTable) printTable(target.dataset.printTable);
       if (target.dataset.approveSignup) approveStaffSignup(target.dataset.approveSignup);

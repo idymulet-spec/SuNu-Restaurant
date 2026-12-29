@@ -745,11 +745,13 @@ app.patch("/api/tables/:id", requireCsrf, requireRole("admin", "service"), (req,
     if (req.session.user.role === 'admin' && currentTable.status === 'occupied' && req.body.available) {
       return res.status(403).json({ error: "L’administrateur ne peut pas assigner manuellement une table occupée." });
     }
-    newStatus = newAvailable === 0 ? 'occupied' : currentTable.status;
+    newStatus = newAvailable === 0 ? 'occupied' : 'available';
+    newAvailable = newAvailable === 0 ? 0 : 1;
   }
-
-  if (newStatus !== "available" && newStatus !== "occupied") {
-    return res.status(400).json({ error: "Statut de table invalide." });
+  
+  if (req.body.status !== undefined) {
+      newAvailable = (req.body.status === 'available') ? 1 : currentTable.available;
+      newStatus = req.body.status;
   }
 
   const result = database.prepare("UPDATE restaurant_tables SET available = ?, status = ? WHERE id = ?").run(newAvailable, newStatus, req.params.id);
